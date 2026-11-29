@@ -48,6 +48,7 @@
   .d.out { visibility:hidden; } .d.past { color:#a5a99c; background:#faf9f5; cursor:default; } .d.we { color:#9a9a8f; }
   .d.today { border-color:var(--ink); }
   .d.abs { background:var(--bad-soft); color:var(--bad); cursor:pointer; border-color:#f0b3aa; } .d.abs.sel { background:var(--bad); color:#fff; border-color:var(--bad); }
+  .d.wo { background:#eef6f0; color:#4c7a62; border-color:#cfe5d6; } .d.wo small { color:#2e8b57; }
   .d.abs.cov { background:#e8efe9; color:#4c7a62; border-color:#bcd7c6; }
   .d.due { background:var(--blue); color:#fff; border-color:var(--blue); }
   .d.has::after { content:""; position:absolute; bottom:4px; width:6px; height:6px; border-radius:50%; background:var(--amber); }
@@ -93,7 +94,7 @@
   const ls = { g(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, s(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   const MON = ['січень', 'лютий', 'березень', 'квітень', 'травень', 'червень', 'липень', 'серпень', 'вересень', 'жовтень', 'листопад', 'грудень'];
 
-  const S = { plans: {}, students: [], items: [], today: '', stu: null, info: null, extra: null, extraSt: '', abs: new Map(), sel: new Set(), due: '', ym: null, sug: [], sugI: 0 };
+  const S = { plans: {}, students: [], items: [], today: '', stu: null, info: null, extra: null, extraSt: '', abs: new Map(), wo: new Map(), mkGr: [], sel: new Set(), due: '', ym: null, sug: [], sugI: 0 };
 
   function toast(m, bad) { const t = $('#toast'); t.textContent = m; t.className = bad ? 'bad' : ''; clearTimeout(toast.t); toast.t = setTimeout(() => t.className = 'hidden', bad ? 6000 : 3200); }
   async function api(action, data) {
@@ -207,9 +208,9 @@
       const c = ['d'];
       if (past) c.push('past'); if (dow > 4) c.push('we'); if (s === S.today) c.push('today');
       if (a) { c.push('abs'); if (S.sel.has(s)) c.push('sel'); if (cov.has(s)) c.push('cov'); }
-      if (s === S.due) c.push('due'); if (marks.length) c.push('has'); if (mkDue[s]) c.push('mk');
-      const tip = (a ? 'Н' + (a.l ? ' (урок ' + a.l + ')' : '') + (cov.has(s) ? ' — відпрацювання вже призначено' : '') + '. ' : '') + (mkDue[s] ? 'Термін відпрацювання: ' + (mkDue[s].topic || '') + '. ' : '') + marks.join('; ') + (S.stu && planFor(S.stu.group, s).length ? ' · План: ' + planFor(S.stu.group, s).join('; ') : '');
-      h += '<button type="button" class="' + c.join(' ') + '" data-d="' + s + '" title="' + esc(tip) + '">' + d + (a ? '<small>Н</small>' : '') + '</button>';
+      if (S.wo.has(s)) c.push('wo'); if (s === S.due) c.push('due'); if (marks.length) c.push('has'); if (mkDue[s]) c.push('mk');
+      const tip = (a ? 'Н' + (a.l ? ' (урок ' + a.l + ')' : '') + (cov.has(s) ? ' — відпрацювання вже призначено' : '') + '. ' : S.wo.has(s) ? 'Н відпрацьована (оцінка ' + dm(S.wo.get(s)) + '). ' : '') + (mkDue[s] ? 'Термін відпрацювання: ' + (mkDue[s].topic || '') + '. ' : '') + marks.join('; ') + (S.stu && planFor(S.stu.group, s).length ? ' · План: ' + planFor(S.stu.group, s).join('; ') : '');
+      h += '<button type="button" class="' + c.join(' ') + '" data-d="' + s + '" title="' + esc(tip) + '">' + d + (a ? '<small>Н</small>' : S.wo.has(s) ? '<small>✓</small>' : '') + '</button>';
     }
     h += '</div><div class="leg"><span><i style="background:#fbe0dc;border:1px solid #f0b3aa"></i>Н (клік — вибрати)</span><span><i style="background:#c0392b"></i>вибрано</span><span><i style="background:#e8efe9;border:1px solid #bcd7c6"></i>вже призначено</span><span><i style="background:#1b4fd8"></i>дата здачі</span><span><i style="background:#b87503;border-radius:50%"></i>є оцінки</span></div>';
     return h;
@@ -227,14 +228,21 @@
     b.className = ''; b.innerHTML = S.sug.map((s, i) => '<div class="' + (i === S.sugI ? 'on' : '') + '" data-i="' + i + '"><span>' + esc(s.name) + '</span><small>' + esc(s.group) + '</small></div>').join('');
   }
   async function pick(s) {
-    S.stu = s; S.sel = new Set(); S.due = ''; S.info = null; S.abs = new Map(); S.marksBy = {};
+    S.stu = s; S.sel = new Set(); S.due = ''; S.info = null; S.abs = new Map(); S.wo = new Map(); S.mkGr = []; S.marksBy = {};
     draw(); const q = $('#q'); if (q) q.value = '';
     try { S.info = await api('t_mk_info', { group: s.group, name: s.name }); } catch (e) { if (e.message !== 'pin') toast(e.message, true); return; }
     S.info.abs.forEach(a => S.abs.set(a.d, { l: a.l, src: 'сайт' }));
     await loadExtra(s);
+    // Н вважається відпрацьованою, якщо після неї (або в той самий день) є оцінка категорії «Відпрацювання»: кожна оцінка закриває найраніше незакрите Н
+    {
+      const ds = [...S.abs.keys()].sort(), open = ds.slice();
+      S.mkGr.slice().sort().forEach(g => { const i = open.findIndex(d => d <= g); if (i >= 0) { S.wo.set(open[i], g); open.splice(i, 1); } });
+      S.wo.forEach((g, d) => S.abs.delete(d));
+    }
     const cov = new Set(); S.info.existing.forEach(x => { if (x.status === 'pending' || x.status === 'done') x.abs.forEach(d => cov.add(d)); });
     const un = [...S.abs.keys()].filter(d => !cov.has(d)).sort();
-    if (un.length) { S.sel.add(un[un.length - 1]); S.ym = un[un.length - 1].slice(0, 7); } else S.ym = S.today.slice(0, 7);
+    un.forEach(d => S.sel.add(d));   // за замовчуванням — усі невідпрацьовані Н (зайве знімається кліком)
+    S.ym = un.length ? un[un.length - 1].slice(0, 7) : S.today.slice(0, 7);
     refresh();
   }
   async function loadExtra(s) {
@@ -248,6 +256,7 @@
         d.dates.forEach((dt, i) => {
           const l = st.c[i] || [];
           if (l.some(x => x[1] === 'Н' || x[0] === 'Н' || x[0] === 'H')) S.abs.set(dt, Object.assign({ src: 'Extra' }, S.abs.get(dt) || {}));
+          l.forEach(x => { if (/відпрац/i.test(String(x[1] || '')) && !(x[0] === 'Н' || x[0] === 'H')) S.mkGr.push(dt); });
           const gm = l.filter(x => !(x[1] === 'Н' || x[0] === 'Н' || x[0] === 'H')).map(x => x[1] + ': ' + x[0]);
           if (gm.length) (S.marksBy[dt] = S.marksBy[dt] || []).push(...gm);
         });
