@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Підключення — Самостійні</title>
+<title>Підключення — BoikoTools</title>
 <script src="config.js"></script>
 <link rel="icon" href="icon-192.png">
 <meta name="theme-color" content="#1f7a5a">
@@ -33,7 +33,7 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>Самостійні — підключення</h1>
+  <h1>BoikoTools — підключення</h1>
   <p class="lead">Усе зберігається у вашому Google-акаунті: учні й оцінки бачите тільки ви. Налаштування займає кілька хвилин.</p>
 
   <div id="main">
@@ -46,7 +46,7 @@
 
     <div class="card" id="c2">
       <h2><span class="num">2</span>Опублікуйте скрипт</h2>
-      <p style="margin:0">У новій таблиці (якщо меню не видно — оновіть сторінку) відкрийте <b>Самостійні → ⚙ Встановлення та налаштування</b>. Там — покрокова підказка:</p>
+      <p style="margin:0">У новій таблиці (якщо меню не видно — оновіть сторінку) відкрийте <b>BoikoTools → ⚙ Встановлення та налаштування</b>. Там — покрокова підказка:</p>
       <ol>
         <li><b>Розширення → Apps Script → Розгорнути → Нове розгортання</b>, тип «Веб-застосунок»;</li>
         <li>«Виконувати від імені» — <b>Я</b>, «Хто має доступ» — <b>Усі</b>, натисніть «Розгорнути»;</li>
@@ -102,7 +102,7 @@
 </div>
 <script>
 (() => {
-  const TEMPLATE_ID = '1oe0ZyqYvxz2ipomSA5FDr0kl7PQSqQnq_SnuzKpIx10';   // ← ID таблиці-шаблону (частина адреси між /d/ і /edit). Таблиця має бути доступна «усім, хто має посилання» для перегляду.
+  const TEMPLATE_ID = '';   // ← ID таблиці-шаблону (частина адреси між /d/ і /edit). Таблиця має бути доступна «усім, хто має посилання» для перегляду.
   const $ = id => document.getElementById(id);
   const ls = { g(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, s(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   if (TEMPLATE_ID) $('copy').href = 'https://docs.google.com/spreadsheets/d/' + encodeURIComponent(TEMPLATE_ID) + '/copy';
@@ -125,7 +125,7 @@
     const url = normUrl($('url').value); if (!url) return;
     try {
       const j = await post(url, { action: 'setup_status' });
-      if (j.error) throw new Error('Це не скрипт «Самостійних» або в ньому стара версія коду.');
+      if (j.error) throw new Error('Це не скрипт BoikoTools або в ньому стара версія коду.');
       state = j.configured ? 'old' : 'new';
       $('newbox').classList.toggle('hidden', state === 'old'); $('oldbox').classList.toggle('hidden', state === 'new');
       $('go').textContent = state === 'old' ? 'Увійти' : 'Підключити'; say($('msg'), '');
@@ -137,8 +137,10 @@
     const url = normUrl($('url').value); if (!url) return say($('msg'), 'Вставте адресу веб-застосунку (закінчується на /exec).', 'err');
     $('go').disabled = true; say($('msg'), 'Перевіряємо…');
     try {
-      const st = await post(url, { action: 'setup_status' });
-      if (st.error) throw new Error('Це не скрипт «Самостійних» або в ньому стара версія коду.');
+      let st;
+      try { st = await post(url, { action: 'setup_status' }); }
+      catch (e0) { if (state === 'old' || $('oldbox').classList.contains('hidden') === false) st = { ok: true, configured: true }; else throw e0; }   // особистий скрипт без першого підключення (Code.gs): одразу входимо за пін-кодом
+      if (st.error) st = { ok: true, configured: true };
       let pin;
       if (!st.configured && state !== 'old') {
         pin = $('pin').value; if (pin.length < 4) throw new Error('Пін має містити щонайменше 4 символи.');
@@ -149,6 +151,9 @@
       const a = await post(url, { action: 't_auth', pin });
       if (a.error) throw new Error(a.error === 'pin' ? 'Невірний пін.' : a.error);
       ls.s('script_api', url); try { sessionStorage.setItem('pin', pin); } catch (e) {}
+      if (window.REGISTRY_URL) {   // реєструємо пін, щоб далі заходити на будь-якому пристрої лише за ним
+        try { const rr = await post(window.REGISTRY_URL, { action: 'register', pin, url }); if (rr.error) alert('Вхід лише за пін-кодом не ввімкнено: ' + rr.error); } catch (e) {}
+      }
       $('mylink').value = new URL('editor.html', location.href).href + '?api=' + encodeURIComponent(url);
       try { const id = (url.match(/\/s\/([\w-]+)\/exec$/) || [])[1]; if (id && window.QR) $('qrbox').innerHTML = QR.svg(new URL('editor.html', location.href).href + '?api=' + id, 220); } catch (e) {}
       $('main').classList.add('hidden'); $('done').classList.remove('hidden'); window.scrollTo(0, 0);
