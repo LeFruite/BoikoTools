@@ -1723,7 +1723,7 @@
 
   /* ---------- старт ---------- */
   (function boot() {
-    if (!SCRIPT_URL) { app.innerHTML = topbar() + '<div class="wrap"><div class="panel err">Сайт ще не підключено до Google Таблиці. Відкрийте <a href="setup.html">setup.html</a> — це кілька хвилин.</div></div>'; return; }
+    if (!SCRIPT_URL) { if (window.REGISTRY_URL) return showLogin(); location.replace('start.html'); return; }   // таблиці немає: вхід за пін-кодом (реєстр) або сторінка підключення
     let pin = ''; try { pin = sessionStorage.getItem('pin') || ''; } catch (e) {}
     if (!pin) return showLogin();
     S.pin = pin; api('t_auth').then(showList).catch(er => { if (er.message !== 'pin') showLogin(er.message); });
