@@ -3,7 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Самостійні — документація</title>
+<meta name="theme-color" content="#1f7a5a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BoikoTools">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
+<title>BoikoTools — документація</title>
 <meta name="description" content="Платформа для самостійних і домашніх робіт: питання з малюнками, автоперевірка, пауза під час тривоги, журнал оцінок у Google Таблиці.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -102,8 +109,8 @@
 <header class="hero">
   <div class="hero-in">
     <div>
-      <div class="brand"><i></i>Самостійні</div>
-      <h1>Самостійні та домашні роботи в браузері</h1>
+      <div class="brand"><i></i>BoikoTools</div>
+      <h1>BoikoTools: самостійні та домашні роботи в браузері</h1>
       <p class="lead">Питання з малюнками та відео, автоперевірка, пауза на час повітряної тривоги й журнал оцінок у вашій Google Таблиці. Без серверів і підписок.</p>
       <div class="cta">
         <a class="btn main" href="editor.html">Кабінет вчителя</a>
@@ -154,7 +161,7 @@
 
     <section id="about">
       <h2>Що це</h2>
-      <p>«Самостійні» — це дві сторінки та один скрипт. Учень відкриває посилання, обирає свій клас і прізвище, виконує роботу. Відповіді й бали зберігаються в аркуші вашої Google Таблиці. Вчитель працює у власному кабінеті: створює роботи, видає їх групам, дивиться відповіді, коригує оцінки та вносить їх у журнал.</p>
+      <p>«BoikoTools» — це дві сторінки та один скрипт. Учень відкриває посилання, обирає свій клас і прізвище, виконує роботу. Відповіді й бали зберігаються в аркуші вашої Google Таблиці. Вчитель працює у власному кабінеті: створює роботи, видає їх групам, дивиться відповіді, коригує оцінки та вносить їх у журнал.</p>
       <p>Сторінки розміщуються безкоштовно на GitHub Pages, а дані живуть у вашому Google-акаунті. Ви самі керуєте списками учнів і всіма результатами.</p>
       <div class="warn"><p><b>Не публікуйте списки учнів у відкритому репозиторії.</b> GitHub Pages безкоштовно працює з публічними репозиторіями. Тому в репозиторій кладіть лише файл <code>apps-script/Code.gs</code> із порожніми списками. Учнів вписуйте прямо в Google Таблицю.</p></div>
     </section>
