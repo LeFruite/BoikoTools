@@ -222,7 +222,7 @@
   const $ = (s, r) => (r || document).querySelector(s);
   const app = $('#app');
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const SCRIPT_URL = window.SCRIPT_URL || '';
+  let SCRIPT_URL = window.SCRIPT_URL || '';
 
   const TYPES = {
     mcq:   { name: 'Одна правильна відповідь', color: '#1b4fd8', def: { n: 3, points: 0.5, time: 30 } },
@@ -353,10 +353,18 @@
   function showLogin(msg) {
     stopMon(); S.view = 'login';
     app.innerHTML = topbar() + '<div class="wrap"><div class="panel login"><h2>Кабінет вчителя</h2>' +
-      '<label class="f" for="pin">Пін-код (задається в Code.gs, TEACHER_PIN)</label><input type="password" id="pin" autocomplete="current-password">' +
+      '<label class="f" for="pin">Пін-код</label><input type="password" id="pin" autocomplete="current-password">' +
       '<button class="btn" id="login-go" style="margin-top:12px;width:100%">Увійти</button><div class="err">' + esc(msg || '') + '</div></div></div>';
     const go = async () => {
       S.pin = $('#pin').value;
+      if (window.REGISTRY_URL && S.pin) {   // пін → адреса скрипта вчителя (реєстр), тож заходити можна під будь-яким зареєстрованим пін-кодом
+        try {
+          const r = await (await fetch(window.REGISTRY_URL, { method: 'POST', body: new URLSearchParams({ action: 'lookup', pin: S.pin }) })).json();
+          if (r.url) { SCRIPT_URL = r.url; window.SCRIPT_URL = r.url; window.SCRIPT_API_ID = r.url; window.SCRIPT_FROM_STORAGE = true; try { localStorage.setItem('script_api', r.url); } catch (e) {} }
+          else if (r.error === 'busy') return showLogin('Забагато спроб. Зачекайте кілька хвилин.');
+        } catch (e) {}
+      }
+      if (!SCRIPT_URL) return showLogin('Невірний пін');
       try { await api('t_auth'); try { sessionStorage.setItem('pin', S.pin); } catch (e) {} showList(); }
       catch (e) { if (e.message !== 'pin') showLogin(e.message); }
     };
