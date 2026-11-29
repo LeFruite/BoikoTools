@@ -62,7 +62,7 @@
   #gp button { font:inherit; font-weight:800; font-size:30px; border:0; border-radius:16px; color:#1d2a2e; background:#fff; min-height:72px; cursor:pointer; }
   #gp button.cur { outline:5px solid #ffd54a; }
   #gp .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; max-width:520px; width:100%; margin:12px auto 0; }
-  #gp .row2 button { font-size:20px; min-height:60px; } #gp .abs { background:#e05a4a; color:#fff; } #gp .clr { background:#4a5a60; color:#fff; } #gp .cls { background:transparent; color:#fff; border:2px solid #7b8b90; }
+  #gp .row2 button { font-size:20px; min-height:60px; } #gp .mk { background:#2e8b57; color:#fff; } #gp .abs { background:#e05a4a; color:#fff; } #gp .clr { background:#4a5a60; color:#fff; } #gp .cls { background:transparent; color:#fff; border:2px solid #7b8b90; }
 </style>
 </head>
 <body>
@@ -228,12 +228,13 @@
     let btns = ''; for (let i = 1; i <= 12; i++) btns += '<button data-g="' + i + '" class="' + (String(i) === cur ? 'cur' : '') + '">' + i + '</button>';
     box.innerHTML = '<div class="nm">' + esc(name) + '</div><div class="sub">' + esc($('date').value) + (cur ? ' · зараз: ' + cur : '') + (isN ? ' · відмічено Н' : '') + '</div><div class="grid">' + btns + '</div>' +
       '<div class="row2"><button class="abs" data-a="1">' + (isN ? 'Зняти Н' : 'Н — відсутній') + '</button><button class="clr" data-c="1">Прибрати оцінку</button></div>' +
-      '<div class="row2"><button class="cls" data-x="1" style="grid-column:1/3">Закрити</button></div>';
+      (isN ? '<div class="row2"><button class="mk" data-m="1" style="grid-column:1/3">Призначити відпрацювання (+14 днів)</button></div>' : '') + '<div class="row2"><button class="cls" data-x="1" style="grid-column:1/3">Закрити</button></div>';
     box.addEventListener('click', e => {
       const t = e.target.closest('button'); if (!t) { if (e.target === box) closePicker(); return; }
       if (t.dataset.g) { setGrade(name, t.dataset.g); if (isN) setAbs(name, ''); }
       else if (t.dataset.a) setAbs(name, isN ? '' : 'Н');
       else if (t.dataset.c) setGrade(name, '');
+      else if (t.dataset.m) { const dt = $('date').value; sv('', 'Створюю відпрацювання…'); api('t_mk_quick', { group: cls(), name, date: dt }).then(r => sv('ok', r.dup ? 'Відпрацювання на цю дату вже є' : '✓ Відпрацювання призначено до ' + r.due.split('-').reverse().join('.'))).catch(e => { if (e.message !== 'pin') sv('bad', 'Не вдалося: ' + e.message); }); }
       closePicker();
     });
     document.body.appendChild(box); try { history.pushState({ gp: 1 }, ''); } catch (e) {}
