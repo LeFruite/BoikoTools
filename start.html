@@ -3,6 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BoikoTools">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Підключення — BoikoTools</title>
 <script src="config.js"></script>
 <link rel="icon" href="icon-192.png">
@@ -84,6 +89,10 @@
     <label for="mylink">Наведіть камеру телефона на QR-код — кабінет відкриється на ньому вже підключеним (потрібен лише пін). Або збережіть посилання в закладки:</label>
     <div id="qrbox" style="text-align:center;margin:8px 0"></div>
     <input id="mylink" readonly style="margin-bottom:8px"><button class="btn ghost" id="copylink" style="margin-bottom:14px">Копіювати посилання</button><br>
+    <div class="note" id="pwa" style="margin:6px 0 14px"><b>Додати на телефон як застосунок.</b>
+      <span id="pwa-ios"><br>iPhone/iPad (Safari): кнопка «Поділитися» → «На початковий екран».</span>
+      <span id="pwa-and"><br>Android (Chrome): меню ⋮ → «Встановити застосунок» (або «Додати на головний екран»).</span>
+      <div><button class="btn" id="pwa-btn" style="margin-top:8px;display:none">Встановити зараз</button></div></div>
     <a class="btn" href="students.html">Додати учнів</a> <a class="btn ghost" href="editor.html">Кабінет вчителя</a>
   </div>
 
@@ -161,6 +170,9 @@
     $('go').disabled = false;
   };
 
+  let dip = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); dip = e; $('pwa-btn').style.display = ''; });
+  $('pwa-btn').onclick = async () => { if (dip) { dip.prompt(); try { await dip.userChoice; } catch (e) {} dip = null; $('pwa-btn').style.display = 'none'; } };
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('pwa').style.display = 'none';
   $('copylink').onclick = () => { $('mylink').select(); try { navigator.clipboard.writeText($('mylink').value); } catch (e) { document.execCommand('copy'); } $('copylink').textContent = 'Скопійовано ✓'; };
 
   /* ---- налаштування (start.html#settings) ---- */
