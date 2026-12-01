@@ -4,13 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BoikoTools">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Відпрацювання</title>
 <script src="config.js"></script>
-<link rel="icon" href="icon-192.png">
+<link rel="icon" href="icons/icon-192.png">
 <meta name="theme-color" content="#1f7a5a">
 <style>
   :root { --bg:#f3f1ea; --card:#fff; --ink:#1d2a2e; --muted:#667378; --line:#dcd9ce; --accent:#1f7a5a; --accent-soft:#e3f2ec; --bad:#c0392b; --bad-soft:#fbe0dc; --amber:#b87503; --amber-soft:#fff1d6; --blue:#1b4fd8; }
@@ -99,7 +99,7 @@
   const ls = { g(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, s(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   const MON = ['січень', 'лютий', 'березень', 'квітень', 'травень', 'червень', 'липень', 'серпень', 'вересень', 'жовтень', 'листопад', 'грудень'];
 
-  const S = { plans: {}, students: [], items: [], today: '', stu: null, info: null, extra: null, extraSt: '', abs: new Map(), wo: new Map(), mkGr: [], sel: new Set(), due: '', ym: null, sug: [], sugI: 0 };
+  const S = { plans: {}, students: [], items: [], today: '', stu: null, info: null, extra: null, extraSt: '', abs: new Map(), wo: new Map(), mkGr: [], sel: new Set(), due: '', ym: null, sug: [], sugI: 0, debts: null, dbThr: parseInt(ls.g('mk_thr'), 10) || 1, dbGrp: '' };
 
   function toast(m, bad) { const t = $('#toast'); t.textContent = m; t.className = bad ? 'bad' : ''; clearTimeout(toast.t); toast.t = setTimeout(() => t.className = 'hidden', bad ? 6000 : 3200); }
   async function api(action, data) {
@@ -148,7 +148,7 @@
       apply(d);
     } catch (e) { if (e.message !== 'pin' && !cached) app.innerHTML = '<div class="panel err">' + esc(e.message) + '</div>'; if (!cached) return; else return; }
     S.ym = S.today.slice(0, 7);
-    draw();
+    draw(); loadDebts();
   }
 
   /* ---------- екран ---------- */
@@ -167,7 +167,7 @@
   }
   function formHtml() {
     const sbox = '<div class="sbox"><input id="q" placeholder="Почніть вводити прізвище…" autocomplete="off" value="' + (S.stu ? '' : '') + '"><div id="sug" class="hidden"></div></div>';
-    if (!S.stu) return sbox + '<p class="muted" style="margin:8px 0 0">Введіть кілька літер прізвища, оберіть учня — з\'явиться календар з його «Н».</p>' + extraSetup();
+    if (!S.stu) return sbox + '<p class="muted" style="margin:8px 0 0">Введіть кілька літер прізвища або оберіть учня зі списку нижче — з\'явиться календар з його «Н».</p>' + debtsHtml() + extraSetup();
     return sbox.replace('placeholder="Почніть', 'placeholder="Інший учень? Почніть') +
       '<div class="stud" style="margin-top:10px"><b>' + esc(S.stu.name) + '</b><span class="muted">' + esc(S.stu.group) + '</span><span style="flex:1"></span><span id="nabs" class="badge b-bad"></span></div>' +
       '<div class="grid2" style="margin-top:12px"><div>' + calHtml() + '</div><div>' +
@@ -250,6 +250,40 @@
     S.ym = un.length ? un[un.length - 1].slice(0, 7) : S.today.slice(0, 7);
     refresh();
   }
+  async function ensureExtra() {
+    const u = ls.g('gr_url'), k = ls.g('gr_key'); if (!u || !k) return false;
+    if (!S.extra) { const r = await fetch(u + (u.includes('?') ? '&' : '?') + 'grades=1&key=' + encodeURIComponent(k)), j = await r.json(); if (j.error) throw new Error(j.error); S.extra = j.classes; }
+    return true;
+  }
+  /* ---------- «Незакриті Н»: учні, яким ще треба призначити відпрацювання ---------- */
+  async function loadDebts() {
+    try { S.debts = (await api('t_mk_debts')).items; } catch (e) { if (e.message !== 'pin') { S.debts = []; S.debtsErr = e.message; } return; }
+    try { await ensureExtra(); } catch (e) {}
+    if (!S.stu) draw();
+  }
+  function debtDates(it) {   // Н з журналу сайту + з Extra, мінус відпрацьовані (оцінка «Відпрацювання» в Extra) і вже призначені
+    const abs = new Set(it.dates), gr = [], g = (String(it.group).match(/^\d+/) || [''])[0];
+    if (S.extra) Object.keys(S.extra).filter(c => g && (c.match(/^\d+/) || [''])[0] === g).forEach(c => {
+      const d = S.extra[c], st = d.students.find(x => sameName(x.n, it.name)); if (!st) return;
+      d.dates.forEach((dt, i) => { (st.c[i] || []).forEach(x => { const n = x[0] === 'Н' || x[0] === 'H' || x[1] === 'Н'; if (n) abs.add(dt); else if (/відпрац/i.test(String(x[1] || ''))) gr.push(dt); }); });
+    });
+    const cov = new Set(); S.items.forEach(m => { if ((m.status === 'pending' || m.status === 'done') && m.group === it.group && sameName(m.name, it.name)) m.abs.forEach(d => cov.add(d)); });
+    const open = [...abs].sort(); gr.sort().forEach(x => { const i = open.findIndex(d => d <= x); if (i >= 0) open.splice(i, 1); });
+    return open.filter(d => !cov.has(d));
+  }
+  function debtList() {
+    return (S.debts || []).map(it => ({ name: it.name, group: it.group, un: debtDates(it) })).filter(x => x.un.length >= S.dbThr && (!S.dbGrp || x.group === S.dbGrp))
+      .sort((a, b) => b.un.length - a.un.length || a.group.localeCompare(b.group, 'uk') || a.name.localeCompare(b.name, 'uk'));
+  }
+  function debtsHtml() {
+    if (S.debts == null) return '<p class="muted" style="margin:10px 0 0">Шукаю учнів з незакритими «Н»…</p>';
+    const groups = [...new Set(S.debts.map(x => x.group))].sort((a, b) => a.localeCompare(b, 'uk')), list = debtList();
+    return '<div style="margin-top:14px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>Незакриті «Н»</b>' +
+      '<select id="dbthr">' + [1, 2, 3, 4, 5].map(n => '<option value="' + n + '"' + (n === S.dbThr ? ' selected' : '') + '>від ' + n + '</option>').join('') + '</select>' +
+      '<select id="dbgrp"><option value="">усі групи</option>' + groups.map(g => '<option' + (g === S.dbGrp ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select></div>' +
+      (list.length ? '<div class="chips">' + list.map(x => '<span class="chip" data-pk="' + esc(x.group + '|' + x.name) + '"><b>' + esc(x.name) + '</b> <span class="muted">' + esc(x.group) + '</span> <span class="badge b-bad">' + x.un.length + '</span></span>').join('') + '</div>'
+        : '<p class="muted" style="margin:8px 0 0">Немає учнів з таким числом незакритих «Н» 🎉</p>') + '</div>';
+  }
   async function loadExtra(s) {
     S.extraSt = '';
     const u = ls.g('gr_url'), k = ls.g('gr_key'); if (!u || !k) return;
@@ -323,6 +357,7 @@
     sync();
   }
   document.addEventListener('mousedown', e => { const r = e.target.closest('#sug div[data-i]'); if (r) { e.preventDefault(); pick(S.sug[+r.dataset.i]); } });
+  document.addEventListener('change', e => { const t = e.target; if (t.id === 'dbthr') { S.dbThr = +t.value; ls.s('mk_thr', String(S.dbThr)); draw(); } else if (t.id === 'dbgrp') { S.dbGrp = t.value; draw(); } });
   document.addEventListener('click', async e => {
     const t = e.target;
     let b;
@@ -333,6 +368,7 @@
       else if (s >= S.today) S.due = S.due === s ? '' : s;
       return refresh();
     }
+    if ((b = t.closest('.chip[data-pk]'))) { const [g, n] = b.dataset.pk.split('|'); return pick({ group: g, name: n }); }
     if ((b = t.closest('.chip[data-due]'))) { S.due = b.dataset.due; return refresh(); }
     if ((b = t.closest('.hint[data-t]'))) { const tp = $('#topic'); tp.value = (tp.value ? tp.value.trim() + '; ' : '') + b.dataset.t; return; }
     if (t.id === 'gs') { const u = $('#gu').value.trim(), k = $('#gk').value.trim(); if (u && k) { ls.s('gr_url', u); ls.s('gr_key', k); S.extra = null; toast('Збережено'); if (S.stu) pick(S.stu); else draw(); } return; }
@@ -343,7 +379,7 @@
       try {
         await api('t_mk_create', { group: S.stu.group, name: S.stu.name, due: S.due, topic: $('#topic').value.trim(), abs: JSON.stringify([...S.sel].sort()) });
         toast('Призначено: ' + S.stu.name + ' — здати до ' + dm(S.due));
-        S.stu = null; S.info = null; S.sel = new Set(); S.due = ''; await reload(); draw();
+        S.stu = null; S.info = null; S.sel = new Set(); S.due = ''; await reload(); draw(); loadDebts();
       } catch (er) { if (er.message !== 'pin') toast(er.message, true); }
       return;
     }
