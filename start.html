@@ -3,11 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="BoikoTools">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>Підключення — BoikoTools</title>
 <script src="config.js"></script>
 <link rel="icon" href="icon-192.png">
@@ -89,15 +84,12 @@
     <label for="mylink">Наведіть камеру телефона на QR-код — кабінет відкриється на ньому вже підключеним (потрібен лише пін). Або збережіть посилання в закладки:</label>
     <div id="qrbox" style="text-align:center;margin:8px 0"></div>
     <input id="mylink" readonly style="margin-bottom:8px"><button class="btn ghost" id="copylink" style="margin-bottom:14px">Копіювати посилання</button><br>
-    <div class="note" id="pwa" style="margin:6px 0 14px"><b>Додати на телефон як застосунок.</b>
-      <span id="pwa-ios"><br>iPhone/iPad (Safari): кнопка «Поділитися» → «На початковий екран».</span>
-      <span id="pwa-and"><br>Android (Chrome): меню ⋮ → «Встановити застосунок» (або «Додати на головний екран»).</span>
-      <div><button class="btn" id="pwa-btn" style="margin-top:8px;display:none">Встановити зараз</button></div></div>
     <a class="btn" href="students.html">Додати учнів</a> <a class="btn ghost" href="editor.html">Кабінет вчителя</a>
   </div>
 
   <div class="card hidden" id="settings">
     <h2>⚙ Налаштування</h2>
+    <p class="hint" id="sinfo"></p><button class="btn ghost" id="slogout" style="margin-bottom:10px">Вийти / змінити таблицю</button>
     <label for="spin">Поточний пін</label><input id="spin" type="password" autocomplete="current-password">
     <div style="margin-top:10px"><button class="btn ghost" id="sload">Показати мої налаштування</button></div>
     <div id="sbody" class="hidden">
@@ -170,34 +162,39 @@
     $('go').disabled = false;
   };
 
-  let dip = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); dip = e; $('pwa-btn').style.display = ''; });
-  $('pwa-btn').onclick = async () => { if (dip) { dip.prompt(); try { await dip.userChoice; } catch (e) {} dip = null; $('pwa-btn').style.display = 'none'; } };
-  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('pwa').style.display = 'none';
   $('copylink').onclick = () => { $('mylink').select(); try { navigator.clipboard.writeText($('mylink').value); } catch (e) { document.execCommand('copy'); } $('copylink').textContent = 'Скопійовано ✓'; };
 
   /* ---- налаштування (start.html#settings) ---- */
   function showSettings() { $('main').classList.add('hidden'); $('settings').classList.remove('hidden'); try { $('spin').value = sessionStorage.getItem('pin') || ''; } catch (e) {} }
   if (location.hash === '#settings') showSettings();
   const sUrl = () => normUrl(ls.g('script_api') || window.SCRIPT_URL || '');
+  const sErr = e => e.message === 'unknown_action' || /INVALID_ACTION|незрозуміло/.test(e.message) ? 'У вашому Code.gs пін і групи змінюються прямо в коді (TEACHER_PIN, KNOWN_GROUPS), а не тут. Оновіть Code.gs до шаблонної версії, щоб налаштування працювали.' : e.message;
+  function sInfo() { const u = sUrl(); $('sinfo').innerHTML = 'Скрипт: <b>' + (u ? '…' + u.slice(-18) : 'не підключено') + '</b><br>Вхід лише за пін: <b>' + (window.REGISTRY_URL ? 'увімкнено' : 'вимкнено') + '</b>'; }
+  sInfo();
+  $('slogout').onclick = () => { try { sessionStorage.removeItem('pin'); localStorage.removeItem('script_api'); } catch (e) {} location.href = 'editor.html'; };
   $('sload').onclick = async () => {
     const url = sUrl(); if (!url) return say($('smsg'), 'Спершу підключіть скрипт.', 'err');
+    say($('smsg'), 'Завантажую…');
     try {
       const j = await post(url, { action: 't_settings_get', pin: $('spin').value });
       if (j.error) throw new Error(j.error === 'pin' ? 'Невірний пін.' : j.error);
       $('sgroups').value = (j.groups || []).join(', '); $('sbody').classList.remove('hidden'); say($('smsg'), '');
       try { sessionStorage.setItem('pin', $('spin').value); } catch (e) {}
-    } catch (e) { say($('smsg'), e.message, 'err'); }
+    } catch (e) { say($('smsg'), sErr(e), 'err'); }
   };
   $('ssave').onclick = async () => {
-    const url = sUrl();
+    const url = sUrl(); if (!url) return say($('smsg'), 'Спершу підключіть скрипт.', 'err');
     try {
       const d = { action: 't_settings_set', pin: $('spin').value, groups: $('sgroups').value };
-      if ($('snew').value) d.newPin = $('snew').value;
+      if ($('snew').value) { if ($('snew').value.length < 4) throw new Error('Новий пін — від 4 символів.'); d.newPin = $('snew').value; }
       const j = await post(url, d); if (j.error) throw new Error(j.error === 'pin' ? 'Невірний пін.' : j.error);
-      if ($('snew').value) { $('spin').value = $('snew').value; $('snew').value = ''; }
+      if ($('snew').value) {
+        $('spin').value = $('snew').value; $('snew').value = '';
+        if (window.REGISTRY_URL) { try { const rr = await post(window.REGISTRY_URL, { action: 'register', pin: $('spin').value, url }); if (rr.error) alert('Новий пін збережено, але вхід лише за пін не оновлено: ' + rr.error); } catch (e) {} }
+      }
       try { sessionStorage.setItem('pin', $('spin').value); } catch (e) {}
       $('sgroups').value = (j.groups || []).join(', '); say($('smsg'), 'Збережено', 'ok');
-    } catch (e) { say($('smsg'), e.message, 'err'); }
+    } catch (e) { say($('smsg'), sErr(e), 'err'); }
   };
   probe();
 })();
