@@ -880,6 +880,13 @@
     if (!split) b.w = Math.max(b.w, innerWidth);
     return split;
   }
+  // Поки учень друкує (клавіатура, диктування, Scribble, плаваюча клавіатура) iPad може віддавати фокус системі й міняти вікно — це не вихід зі сторінки.
+  // Тому під час набору тексту (і ~5 с після) фокус не рахується, щит не показується, а розділений екран фіксується лише при тривалому збігу.
+  let lastTyping = 0;
+  const isTextEl = a => !!a && (a.tagName === 'TEXTAREA' || a.isContentEditable || (a.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|range|file|image|reset|color)$/.test(a.type)));
+  const isTyping = () => { if (isTextEl(document.activeElement)) { lastTyping = Date.now(); return true; } return Date.now() - lastTyping < 5000; };
+  document.addEventListener('focusin', e => { if (isTextEl(e.target)) lastTyping = Date.now(); });
+  document.addEventListener('input', e => { if (isTextEl(e.target)) lastTyping = Date.now(); }, true);
   let dismissed = false, shieldSince = 0;
   const shieldOn = () => !!(TEST && TEST.shield === false) ? false : true;
   function setShield(on) {
@@ -897,13 +904,13 @@
     if (awayStart !== null && curLeave && (curLeave.k === 'split' || curLeave.k === 'focus')) onReturn();
     setShield(false);
   });
-  window.addEventListener('resize', () => { if (isTestStarted && !isSubmitted && !PREVIEW && COARSE) { const was = splitCnt; if (windowSplit()) splitCnt = Math.max(splitCnt, 2); else if (was) splitCnt = 0; setShield(splitCnt >= 2 || focusCnt >= 6); } });
+  window.addEventListener('resize', () => { if (isTestStarted && !isSubmitted && !PREVIEW && COARSE) { const was = splitCnt; if (windowSplit()) splitCnt = Math.max(splitCnt, 2); else if (was) splitCnt = 0; setShield(!isTyping() && (splitCnt >= 2 || focusCnt >= 6)); } });
   setInterval(() => {
     if (PREVIEW || !isTestStarted || isSubmitted || paused || document.hidden) { if (paused || document.hidden) setShield(false); return; }
     const ifr = document.activeElement && document.activeElement.tagName === 'IFRAME';
     const hf = document.hasFocus() || ifr;
     if (hf) focusSeen = true;
-    const lost = focusSeen && !hf;
+    const typ = isTyping(), lost = focusSeen && !hf && !typ;
     focusCnt = lost ? focusCnt + 1 : 0;
     if (!COARSE) {
       if (hf) dismissed = false;
@@ -915,10 +922,10 @@
       splitCnt = split ? splitCnt + 1 : 0;
       // фокус на дотиковому пристрої: iPad у Slide Over / іншому вікні поруч віддає фокус, а сторінка лишається видимою
       if (!split && !lost) dismissed = false;
-      if (splitCnt >= 4 && awayStart === null && !dismissed) onLeave('split');
+      if (splitCnt >= (typ ? 14 : 4) && awayStart === null && !dismissed) onLeave('split');
       else if (focusCnt >= 8 && awayStart === null && !dismissed) onLeave('focus');
       else if (awayStart !== null && curLeave && ((curLeave.k === 'split' && !split) || (curLeave.k === 'focus' && !lost))) onReturn();
-      setShield(splitCnt >= 2 || focusCnt >= 6);
+      setShield(!typ && (splitCnt >= 2 || focusCnt >= 6));
     }
   }, 300);
   // Повний екран (лише комп'ютер): вихід з нього — це вихід зі сторінки
