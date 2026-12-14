@@ -99,7 +99,7 @@
   const ls = { g(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, s(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
   const MON = ['січень', 'лютий', 'березень', 'квітень', 'травень', 'червень', 'липень', 'серпень', 'вересень', 'жовтень', 'листопад', 'грудень'];
 
-  const S = { plans: {}, students: [], items: [], today: '', stu: null, info: null, extra: null, extraSt: '', abs: new Map(), wo: new Map(), mkGr: [], sel: new Set(), due: '', ym: null, sug: [], sugI: 0, debts: null, dbThr: parseInt(ls.g('mk_thr'), 10) || 1, dbGrp: '' };
+  const S = { plans: {}, students: [], items: [], today: '', stu: null, info: null, extra: null, extraSt: '', abs: new Map(), wo: new Map(), mkGr: [], sel: new Set(), due: '', ym: null, sug: [], sugI: 0, dbOpen: false, debts: null, dbThr: parseInt(ls.g('mk_thr'), 10) || 1, dbGrp: '' };
 
   function toast(m, bad) { const t = $('#toast'); t.textContent = m; t.className = bad ? 'bad' : ''; clearTimeout(toast.t); toast.t = setTimeout(() => t.className = 'hidden', bad ? 6000 : 3200); }
   async function api(action, data) {
@@ -148,7 +148,7 @@
       apply(d);
     } catch (e) { if (e.message !== 'pin' && !cached) app.innerHTML = '<div class="panel err">' + esc(e.message) + '</div>'; if (!cached) return; else return; }
     S.ym = S.today.slice(0, 7);
-    draw(); loadDebts();
+    draw();
   }
 
   /* ---------- екран ---------- */
@@ -259,7 +259,7 @@
   async function loadDebts() {
     try { S.debts = (await api('t_mk_debts')).items; } catch (e) { if (e.message !== 'pin') { S.debts = []; S.debtsErr = e.message; } return; }
     try { await ensureExtra(); } catch (e) {}
-    if (!S.stu) draw();
+    if (!S.stu && S.dbOpen) draw();
   }
   function debtDates(it) {   // Н з журналу сайту + з Extra, мінус відпрацьовані (оцінка «Відпрацювання» в Extra) і вже призначені
     const abs = new Set(it.dates), gr = [], g = (String(it.group).match(/^\d+/) || [''])[0];
@@ -276,9 +276,11 @@
       .sort((a, b) => b.un.length - a.un.length || a.group.localeCompare(b.group, 'uk') || a.name.localeCompare(b.name, 'uk'));
   }
   function debtsHtml() {
-    if (S.debts == null) return '<p class="muted" style="margin:10px 0 0">Шукаю учнів з незакритими «Н»…</p>';
+    const btn = '<button class="btn ghost" id="dbtoggle" style="margin-top:12px">' + (S.dbOpen ? '▲ Сховати невідпрацьовані «Н»' : '📋 У кого є невідпрацьовані «Н»') + '</button>';
+    if (!S.dbOpen) return btn;
+    if (S.debts == null) return btn + '<p class="muted" style="margin:10px 0 0">Шукаю учнів з незакритими «Н»…</p>';
     const groups = [...new Set(S.debts.map(x => x.group))].sort((a, b) => a.localeCompare(b, 'uk')), list = debtList();
-    return '<div style="margin-top:14px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>Незакриті «Н»</b>' +
+    return btn + '<div style="margin-top:14px"><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><b>Незакриті «Н»</b>' +
       '<select id="dbthr">' + [1, 2, 3, 4, 5].map(n => '<option value="' + n + '"' + (n === S.dbThr ? ' selected' : '') + '>від ' + n + '</option>').join('') + '</select>' +
       '<select id="dbgrp"><option value="">усі групи</option>' + groups.map(g => '<option' + (g === S.dbGrp ? ' selected' : '') + '>' + esc(g) + '</option>').join('') + '</select></div>' +
       (list.length ? '<div class="chips">' + list.map(x => '<span class="chip" data-pk="' + esc(x.group + '|' + x.name) + '"><b>' + esc(x.name) + '</b> <span class="muted">' + esc(x.group) + '</span> <span class="badge b-bad">' + x.un.length + '</span></span>').join('') + '</div>'
@@ -309,7 +311,7 @@
   }
   function sync() {
     const n = $('#nabs'); if (n) n.textContent = 'Н у календарі: ' + S.abs.size;
-    const sa = $('#selabs'); if (sa) sa.innerHTML = S.sel.size ? [...S.sel].sort().map(d => { const pl = planFor(S.stu.group, d); return '<div style="margin:2px 0"><span class="badge b-bad" style="margin-right:6px">' + dm(d) + '</span>' + (pl.length ? esc(pl.join('; ')) : '<span class="muted">за планом тема невідома</span>') + '</div>'; }).join('') : 'Натисніть на червоні дні в календарі (або залиште порожнім)';
+    const sa = $('#selabs'); if (sa) sa.innerHTML = (S.sel.size > 1 ? '<div class="badge b-amb" style="margin-bottom:6px">Теми: ' + S.sel.size + ' → потрібно поставити ' + S.sel.size + ' оцінки</div>' : '') + (S.sel.size ? [...S.sel].sort().map(d => { const pl = planFor(S.stu.group, d); return '<div style="margin:2px 0"><span class="badge b-bad" style="margin-right:6px">' + dm(d) + '</span>' + (pl.length ? esc(pl.join('; ')) : '<span class="muted">за планом тема невідома</span>') + '</div>'; }).join('') : 'Натисніть на червоні дні в календарі (або залиште порожнім)');
     const du = $('#due'); if (du) du.value = S.due;
     const dt = $('#duetxt'); if (dt) dt.innerHTML = S.due ? '📅 Здати до <span style="color:var(--blue)">' + dm(S.due) + '.' + S.due.slice(0, 4) + '</span> (' + ['неділя', 'понеділок', 'вівторок', 'середа', 'четвер', 'пʼятниця', 'субота'][parse(S.due).getDay()] + ')' : '<span class="muted" style="font-weight:500">Дату не обрано: натисніть день у календарі або кнопку нижче</span>';
     // підказки: що було цього дня в групі (з журналу сайту)
@@ -318,9 +320,10 @@
       const pt = [...S.sel].sort().map(d => planFor(S.stu.group, d).map(t => ({ d, t }))).flat();
       h.innerHTML = pt.length ? '<div class="muted" style="font-size:13px;margin-top:6px">Теми за планом (клік — додати в коментар):</div>' + pt.map(x => '<div class="hint" data-t="' + esc(x.t + ' (' + dm(x.d) + ')') + '">' + esc(x.t) + ' · ' + dm(x.d) + '</div>').join('') : w.length ? '<div class="muted" style="font-size:13px;margin-top:6px">Що було в ці дні (клік — додати в коментар):</div>' + w.map(x => '<div class="hint" data-t="' + esc(x.t + ' (' + dm(x.d) + ')') + '">' + esc(x.t) + ' · ' + dm(x.d) + '</div>').join('') : '';
     }
-    const tp = $('#topic'); if (tp && !tp.value && S.sel.size) {
+    const tp = $('#topic'); if (tp && (!tp.value || tp.dataset.auto === '1') && S.sel.size) {
       const pt = [...S.sel].sort().map(d => planFor(S.stu.group, d).map(t => t + ' (' + dm(d) + ')')).flat(), w = (S.info && S.info.works || []).filter(x => S.sel.has(x.d));
       if (pt.length) tp.value = 'Тема: ' + pt.join('; '); else if (w.length) tp.value = 'Тема: ' + w.map(x => x.t).join(', ');
+      tp.dataset.auto = '1';
     }
   }
 
@@ -329,15 +332,19 @@
     const n = daysBetween(S.today, m.due);
     return '<b>' + dm(m.due) + '</b> <span class="badge ' + (n < 0 ? 'b-bad' : n <= 1 ? 'b-amb' : 'b-ok') + '">' + (n < 0 ? 'прострочено' : n === 0 ? 'сьогодні' : n === 1 ? 'завтра' : 'через ' + n + ' дн.') + '</span>';
   }
+  function gradeInputs(m) {   // стільки полів оцінки, скільки пропусків (тем) у відпрацюванні
+    const n = Math.max(1, (m.abs || []).length);
+    return Array.from({ length: n }, (_, i) => '<input class="gin" type="number" min="1" max="12" placeholder="' + (n > 1 ? 'оцінка ' + (i + 1) : '1–12') + '" data-g="' + m.id + '">').join('');
+  }
   function actRow(m) {
     return '<tr><td><b>' + esc(m.name) + '</b><div class="muted" style="font-size:13px">' + esc(m.group) + '</div></td><td>' + termTxt(m) + '</td><td>' + (m.abs.length ? m.abs.map(dm).join(', ') : '—') + '</td><td>' + esc(m.topic || '') + '</td>' +
-      '<td><div class="acts"><input class="gin" type="number" min="1" max="12" placeholder="1–12" data-g="' + m.id + '"><input type="date" data-gd="' + m.id + '" value="' + S.today + '" style="padding:6px"><button class="btn sm" data-done="' + m.id + '">Здав ✓</button></div></td>' +
+      '<td><div class="acts">' + gradeInputs(m) + '<input type="date" data-gd="' + m.id + '" value="' + S.today + '" style="padding:6px"><button class="btn sm" data-done="' + m.id + '">Здав ✓</button></div></td>' +
       '<td><div class="acts"><button class="btn ghost sm" data-edit="' + m.id + '">✎</button><button class="btn bad sm" data-cancel="' + m.id + '">✕</button></div></td></tr>';
   }
   function histRow(m) {
-    const res = m.status === 'done' ? '<span class="badge b-ok">' + m.grade + ' · ' + dm(m.done) + '</span>' : '<span class="badge b-bad">2 автоматично · термін ' + dm(m.due) + '</span>';
+    const res = m.status === 'done' ? '<span class="badge b-ok">' + m.grade + ' · ' + dm(m.done) + '</span>' : '<span class="badge b-bad">' + (m.abs.length > 1 ? '2 × ' + m.abs.length : '2') + ' автоматично · термін ' + dm(m.due) + '</span>';
     return '<tr><td><b>' + esc(m.name) + '</b><div class="muted" style="font-size:13px">' + esc(m.group) + '</div></td><td>' + res + '</td><td>' + esc(m.topic || '') + '</td>' +
-      '<td>' + (m.status === 'failed' ? '<div class="acts"><input class="gin" type="number" min="1" max="12" placeholder="1–12" data-g="' + m.id + '"><input type="date" data-gd="' + m.id + '" value="' + S.today + '" style="padding:6px"><button class="btn sm" data-done="' + m.id + '">Здав пізніше</button><button class="btn bad sm" data-cancel="' + m.id + '" title="Прибрати автоматичну двійку">✕</button></div>' : '') + '</td></tr>';
+      '<td>' + (m.status === 'failed' ? '<div class="acts">' + gradeInputs(m) + '<input type="date" data-gd="' + m.id + '" value="' + S.today + '" style="padding:6px"><button class="btn sm" data-done="' + m.id + '">Здав пізніше</button><button class="btn bad sm" data-cancel="' + m.id + '" title="Прибрати автоматичну двійку">✕</button></div>' : '') + '</td></tr>';
   }
   async function reload() { try { const ml = await api('t_mk_list'); S.items = ml.items; S.today = ml.today; } catch (e) { if (e.message !== 'pin') toast(e.message, true); } }
 
@@ -357,6 +364,7 @@
     sync();
   }
   document.addEventListener('mousedown', e => { const r = e.target.closest('#sug div[data-i]'); if (r) { e.preventDefault(); pick(S.sug[+r.dataset.i]); } });
+  document.addEventListener('input', e => { if (e.target.id === 'topic') e.target.dataset.auto = '0'; });
   document.addEventListener('change', e => { const t = e.target; if (t.id === 'dbthr') { S.dbThr = +t.value; ls.s('mk_thr', String(S.dbThr)); draw(); } else if (t.id === 'dbgrp') { S.dbGrp = t.value; draw(); } });
   document.addEventListener('click', async e => {
     const t = e.target;
@@ -368,6 +376,7 @@
       else if (s >= S.today) S.due = S.due === s ? '' : s;
       return refresh();
     }
+    if (t.closest('#dbtoggle')) { S.dbOpen = !S.dbOpen; draw(); if (S.dbOpen) loadDebts(); return; }
     if ((b = t.closest('.chip[data-pk]'))) { const [g, n] = b.dataset.pk.split('|'); return pick({ group: g, name: n }); }
     if ((b = t.closest('.chip[data-due]'))) { S.due = b.dataset.due; return refresh(); }
     if ((b = t.closest('.hint[data-t]'))) { const tp = $('#topic'); tp.value = (tp.value ? tp.value.trim() + '; ' : '') + b.dataset.t; return; }
@@ -379,13 +388,13 @@
       try {
         await api('t_mk_create', { group: S.stu.group, name: S.stu.name, due: S.due, topic: $('#topic').value.trim(), abs: JSON.stringify([...S.sel].sort()) });
         toast('Призначено: ' + S.stu.name + ' — здати до ' + dm(S.due));
-        S.stu = null; S.info = null; S.sel = new Set(); S.due = ''; await reload(); draw(); loadDebts();
+        S.stu = null; S.info = null; S.sel = new Set(); S.due = ''; await reload(); draw(); if (S.dbOpen) loadDebts();
       } catch (er) { if (er.message !== 'pin') toast(er.message, true); }
       return;
     }
     if ((b = t.closest('[data-done]'))) {
-      const id = b.dataset.done, g = $('[data-g="' + id + '"]').value, d = $('[data-gd="' + id + '"]').value;
-      if (!g) return toast('Введіть оцінку 1–12', true);
+      const id = b.dataset.done, gv = [...document.querySelectorAll('[data-g="' + id + '"]')].map(x => x.value.trim()), g = gv.join(','), d = $('[data-gd="' + id + '"]').value;
+      if (gv.some(x => !x)) return toast(gv.length > 1 ? 'Введіть усі ' + gv.length + ' оцінки (1–12): за кожен пропуск окрема' : 'Введіть оцінку 1–12', true);
       try { const r = await api('t_mk_done', { id, grade: g, date: d }); toast('Записано в журнал: ' + r.grade + ' на ' + dm(r.date)); await reload(); draw(); }
       catch (er) { if (er.message !== 'pin') toast(er.message, true); }
       return;
