@@ -7,10 +7,10 @@
 <script src="config.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f7a5a">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Самостійні">
+<meta name="apple-mobile-web-app-title" content="BoikoTools">
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 
 <script src="qr-lite.js"></script>
@@ -209,7 +209,7 @@
   };
 
   /* --- табло --- */
-  const studentUrl = () => location.href.replace(/[^/]*$/, '') + 'live.html?s=' + SID + (window.SCRIPT_FROM_STORAGE && window.SCRIPT_API_ID ? '&api=' + encodeURIComponent(window.SCRIPT_API_ID) : '');
+  const studentUrl = () => location.href.replace(/[^/]*$/, '') + 'live.html?s=' + SID + (window.SCRIPT_FROM_STORAGE && window.SCRIPT_API_ID ? '&api=' + encodeURIComponent((String(window.SCRIPT_API_ID).match(/\/s\/([\w-]+)\/exec/) || [0, window.SCRIPT_API_ID])[1]) : '');
   function openBoard() {
     show('board'); last = '';
     $('b-code').textContent = SID.toUpperCase();
