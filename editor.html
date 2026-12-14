@@ -10,8 +10,8 @@
 <script src="config.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f7a5a">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BoikoTools">
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
@@ -354,7 +354,7 @@
     stopMon(); S.view = 'login';
     app.innerHTML = topbar() + '<div class="wrap"><div class="panel login"><h2>Кабінет вчителя</h2>' +
       '<label class="f" for="pin">Пін-код</label><input type="password" id="pin" autocomplete="current-password">' +
-      '<button class="btn" id="login-go" style="margin-top:12px;width:100%">Увійти</button><div class="err">' + esc(msg || '') + '</div></div></div>';
+      '<button class="btn" id="login-go" style="margin-top:12px;width:100%">Увійти</button><div class="err">' + esc(msg || '') + '</div></div>' + (window.REGISTRY_URL ? '' : '<div class="muted" style="margin-top:10px;font-size:13px">Вхід лише за пін-кодом вимкнено: у config.js порожній REGISTRY_URL.</div>') + '</div></div>';
     const go = async () => {
       S.pin = $('#pin').value;
       if (window.REGISTRY_URL && S.pin) {   // пін → адреса скрипта вчителя (реєстр), тож заходити можна під будь-яким зареєстрованим пін-кодом
@@ -935,7 +935,7 @@
     $('#gchips').innerHTML = names.length ? names.map(g => '<button class="gchip' + (S.cur.groups.includes(g) ? ' on' : '') + '" data-act="tg" data-g="' + esc(g) + '">' + esc(g) + ' <small>' + ((S.roster[g] || []).length) + ' уч.</small></button>').join('')
       : '<span class="muted">У журналі ще немає груп.</span>';
   }
-  function linkUrl() { return new URL('index.html?t=' + encodeURIComponent(S.cur.id) + (window.SCRIPT_FROM_STORAGE && window.SCRIPT_API_ID ? '&api=' + encodeURIComponent(window.SCRIPT_API_ID) : ''), location.href).href; }
+  function linkUrl() { return new URL('index.html?t=' + encodeURIComponent(S.cur.id) + (window.SCRIPT_FROM_STORAGE && window.SCRIPT_API_ID ? '&api=' + encodeURIComponent((String(window.SCRIPT_API_ID).match(/\/s\/([\w-]+)\/exec/) || [0, window.SCRIPT_API_ID])[1]) : ''), location.href).href; }
   function drawLink() {
     const p = $('#linkpanel'), t = S.cur;
     if (!t.groups.length || S.dirty) { p.innerHTML = '<h2>Посилання для учнів</h2><div class="muted">' + (S.dirty ? 'Збережіть групи — тоді з\'явиться посилання.' : 'Оберіть групи й натисніть «Зберегти групи» — тоді з\'явиться посилання.') + '</div>'; return; }
