@@ -1,6 +1,6 @@
 /* Сервіс-воркер кабінету вчителя: сторінки відкриваються навіть при слабкому зв'язку.
    Сторінки учнів (index.html, live.html) і запити до Apps Script він не чіпає. */
-const CACHE = 'boikotools-v5', FONTS = 'boikotools-fonts-v1';
+const CACHE = 'boikotools-v6', FONTS = 'boikotools-fonts-v1';
 const SHELL = ['editor.html', 'makeup.html', 'plan.html', 'grades.html', 'materials.html', 'journal.html', 'students.html', 'setup.html', 'start.html',
   'seating.html', 'live-teacher.html', 'docs.html', 'config.js', 'nav.js', 'qr.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
@@ -15,7 +15,7 @@ function netFirst(r, ms) {
     let done = false;
     const fromCache = () => caches.match(r).then(m => { if (m && !done) { done = true; resolve(m); } return m; });
     const t = setTimeout(fromCache, ms);
-    fetch(r).then(res => {
+    fetch(r, { cache: 'no-cache' }).then(res => {
       clearTimeout(t);
       if (res.ok) { const c = res.clone(); caches.open(CACHE).then(x => x.put(r, c)); }
       if (!done) { done = true; resolve(res); }
