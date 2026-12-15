@@ -3,6 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1f7a5a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BoikoTools">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 <title>Розсадка і відвідуваність</title>
 <script src="config.js"></script>
 <style>
@@ -33,6 +40,12 @@
   .hall { display:flex; gap:10px; align-items:stretch; }
   .hall.win-left { flex-direction:row-reverse; }
   .desks { flex:1; display:grid; gap:0; border:2px solid var(--ink); border-radius:6px; background:#fff; min-width:0; }
+  .desks.tbls { grid-template-columns:repeat(auto-fit,minmax(290px,1fr)) !important; gap:14px; border:0; background:transparent; }
+  .tbl { display:flex; flex-direction:column; gap:6px; align-items:stretch; padding:6px; } .tbl .tt { display:flex; gap:6px; justify-content:center; } .tbl .tt > * { flex:1 1 0; max-width:48%; min-width:0; }
+  .tbl .tm { display:grid; grid-template-columns:1fr 46px 1fr; gap:6px; align-items:center; } .tbl .ts { display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .tbl .tbody { align-self:stretch; background:#ebe4d0; border:2px solid var(--ink); border-radius:8px; min-height:70px; }
+  .tbl .seat, .tbl .seat-sel { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .desk.big { display:grid; grid-template-columns:1fr 1fr; align-content:center; }
   .desk { border:1px solid var(--ink); padding:6px; display:flex; flex-direction:column; gap:6px; justify-content:center; min-height:84px; min-width:0; }
   .win { writing-mode:vertical-rl; text-orientation:upright; letter-spacing:2px; font-weight:800; font-size:13px; border:2px solid var(--ink); border-radius:6px; display:flex; align-items:center; justify-content:center; padding:6px 2px; background:#fff; }
   .board { border:2px solid var(--ink); border-radius:6px; padding:12px 18px; font-weight:800; letter-spacing:.1em; background:#fff; }
@@ -41,6 +54,7 @@
   .seat.empty { background:transparent; cursor:default; border-style:dashed; border-color:#e5e2d8; }
   .seat.n { background:var(--bad); color:#fff; font-weight:700; }
   .seat.z { background:var(--amber-soft); border-color:var(--amber); color:#6b4600; font-weight:700; }
+  .seat.g { background:var(--accent-soft,#e3f2ec); border-color:var(--accent,#1f7a5a); font-weight:700; }
   .seat .tag { float:right; font-weight:800; margin-left:6px; }
   .seat-sel { width:100%; padding:6px; font-size:14px; }
   .legend { display:flex; gap:14px; flex-wrap:wrap; font-size:14px; margin:10px 0; align-items:center; }
@@ -53,12 +67,18 @@
   #schdlg { position:fixed; inset:0; background:rgba(0,0,0,.4); z-index:30; display:flex; align-items:center; justify-content:center; padding:12px; }
   #schdlg .box { background:#fff; border-radius:14px; padding:16px; max-width:380px; width:100%; max-height:90vh; overflow:auto; }
   #schdlg textarea { width:100%; height:200px; font:inherit; padding:8px; border:1.5px solid var(--line); border-radius:8px; }
-  .sw2 { display:block; } .pool .sw2 { display:inline-block; margin:0 6px 6px 0; } .pool .sw2 .seat { margin:0; }
-  .tl { display:flex; align-items:center; gap:6px; min-height:4px; margin:2px 0 0 4px; flex-wrap:wrap; }
-  .tl svg { height:22px; width:auto; stroke:var(--bad); stroke-width:2.2; stroke-linecap:round; }
-  .tl .rm { border:1px solid var(--line); background:#fff; border-radius:6px; font:inherit; font-weight:800; cursor:pointer; padding:0 8px; color:var(--muted); }
+  .tl { display:flex; align-items:center; gap:6px; margin-top:3px; flex-wrap:wrap; }
+  .tl svg { height:20px; width:auto; stroke:var(--bad); stroke-width:2.2; stroke-linecap:round; } .seat.n .tl svg { stroke:#fff; }
+  .tl .rm { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:6px; font-weight:800; padding:0 8px; cursor:pointer; }
   .rmode .seat:not(.empty) { outline:2px dashed var(--bad); outline-offset:-2px; }
   @media (max-width:640px) { .wrap { padding:10px; } .desk { min-height:70px; padding:4px; } .seat { padding:6px; font-size:14px; } }
+  #gp { position:fixed; inset:0; z-index:9999; background:rgba(20,28,30,.96); color:#fff; display:flex; flex-direction:column; padding:16px; overflow:auto; }
+  #gp .nm { font-size:22px; font-weight:800; text-align:center; margin:6px 0 2px; } #gp .sub { text-align:center; opacity:.75; margin-bottom:14px; }
+  #gp .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; flex:1; max-width:520px; width:100%; margin:0 auto; align-content:stretch; }
+  #gp button { font:inherit; font-weight:800; font-size:30px; border:0; border-radius:16px; color:#1d2a2e; background:#fff; min-height:72px; cursor:pointer; }
+  #gp button.cur { outline:5px solid #ffd54a; }
+  #gp .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; max-width:520px; width:100%; margin:12px auto 0; }
+  #gp .row2 button { font-size:20px; min-height:60px; } #gp .mk { background:#2e8b57; color:#fff; } #gp .abs { background:#e05a4a; color:#fff; } #gp .clr { background:#4a5a60; color:#fff; } #gp .cls { background:transparent; color:#fff; border:2px solid #7b8b90; }
 </style>
 </head>
 <body>
@@ -66,6 +86,8 @@
   <button class="clk" id="clk" title="Розклад дзвінків">🕒 розклад</button>
   <a class="btn ghost" href="editor.html">Кабінет вчителя</a></div></div>
 <div id="schdlg" class="hidden"><div class="box"><h1 style="font-size:20px">Розклад дзвінків</h1><div class="muted" style="font-size:14px;margin-bottom:6px">Кожен урок з нового рядка: <b>початок-кінець</b>, наприклад 08:30-09:15. Однаковий для всіх днів. Зберігається в цьому браузері.</div><textarea id="schtxt" placeholder="08:30-09:15&#10;09:25-10:10"></textarea><div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="schsave">Зберегти</button><button class="btn ghost" id="schcancel">Закрити</button></div><div class="err" id="scherr"></div></div></div>
+
+
 
 <div class="wrap">
   <div id="login" class="panel hidden" style="max-width:380px;margin:40px auto">
@@ -76,6 +98,7 @@
   <div id="app" class="hidden">
     <div class="ctl">
       <div><label class="f">Група</label><select id="cls"></select></div>
+      <div><label class="f">Кабінет</label><select id="room-sel"><option value="">Звичайний кабінет</option><option value="Кабінет хімії">Кабінет хімії</option></select></div>
       <div id="datebox"><label class="f">Дата</label><input type="date" id="date"></div>
       <div id="lessonbox"><label class="f">Урок (необов'язково)</label><select id="lesson"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
       <div style="display:flex;gap:6px"><button class="btn on" id="m-att">Відвідуваність</button><button class="btn ghost" id="m-rem" title="Тап по учню додає паличку">✎ Зауваження</button><button class="btn ghost" id="m-edit">Налаштувати розсадку</button></div>
@@ -83,7 +106,7 @@
     </div>
 
     <div id="att-view" class="panel">
-      <div class="legend"><span><i class="sw" style="background:#f7f6f1;border:1px solid var(--line)"></i>Присутній (нічого не пишемо)</span><span><i class="sw" style="background:var(--bad)"></i>Н — відсутній</span><span><i class="sw" style="background:var(--amber-soft);border:1px solid var(--amber)"></i>З — запізнився</span><span class="muted">Торкніться імені: Н → З → скасувати</span><span class="sum" id="sum"></span></div>
+      <div class="legend"><span><i class="sw" style="background:#f7f6f1;border:1px solid var(--line)"></i>Присутній (нічого не пишемо)</span><span><i class="sw" style="background:var(--bad)"></i>Н — відсутній</span><span class="muted">Торкніться імені — оберіть оцінку або Н</span><span class="sum" id="sum"></span><span><i class="sw" style="background:var(--accent-soft,#e3f2ec);border:1px solid var(--accent,#1f7a5a)"></i>Число — оцінка за урок</span></div>
       <div id="room"></div>
       <div class="pool" id="pool"></div>
     </div>
@@ -92,11 +115,13 @@
       <div class="ctl">
         <div><label class="f">Рядів</label><input type="number" id="e-rows" min="1" max="10" style="width:80px"></div>
         <div><label class="f">Парт у ряду</label><input type="number" id="e-cols" min="1" max="8" style="width:80px"></div>
-        <div><label class="f">Місць за партою</label><input type="number" id="e-seats" min="1" max="3" style="width:80px"></div>
+        <div><label class="f">Місць за партою</label><input type="number" id="e-seats" min="1" max="16" style="width:80px"></div>
+        <div><label class="f">Вигляд</label><select id="e-shape"><option value="">Парти</option><option value="table">Великі столи</option></select></div>
+        <div id="tbl-ctl" class="hidden" style="display:flex;gap:12px"><div><label class="f">Місць угорі</label><input type="number" id="e-top" min="0" max="4" style="width:70px"></div><div><label class="f">Місць унизу</label><input type="number" id="e-bot" min="0" max="4" style="width:70px"></div></div>
         <div><label class="f">Дошка</label><select id="e-board"><option value="bottom">знизу</option><option value="top">зверху</option></select></div>
         <div><label class="f">Вікна</label><select id="e-win"><option value="right">праворуч</option><option value="left">ліворуч</option><option value="none">немає</option></select></div>
       </div>
-      <div class="ctl"><button class="btn ghost" id="e-fill">Заповнити за абеткою</button><button class="btn ghost" id="e-clear">Очистити схему</button>
+      <div class="ctl"><button class="btn ghost" id="e-tables">Великі столи…</button><button class="btn ghost" id="e-fill">Заповнити за абеткою</button><button class="btn ghost" id="e-clear">Очистити схему</button>
         <button class="btn ghost" id="e-imp">Імпорт зі схеми (файл)</button><input type="file" id="e-file" accept=".json" class="hidden">
         <button class="btn" id="e-save">Зберегти розсадку</button></div>
       <div class="muted" style="font-size:14px;margin-bottom:8px">Оберіть учня в кожному місці. Якщо учень уже сидить деінде, його буде переміщено. Порожня парта лишається порожньою.</div>
@@ -112,9 +137,9 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let PIN = ''; try { PIN = sessionStorage.getItem('pin') || ''; } catch (e) {}
-  let ROSTER = {}, LAY = null, MARKS = {}, dirty = false, mode = 'att', loadSeq = 0;
+  let ROSTER = {}, LAY = null, MARKS = {}, GRADES = {}, dirty = false, mode = 'att', loadSeq = 0;
   const short = n => String(n).trim().split(/\s+/).slice(0, 2).join(' ');
-  const cls = () => $('cls').value;
+  const cls = () => $('cls').value, room = () => $('room-sel').value;
   function toast(m, bad) { const t = $('toast'); t.textContent = m; t.className = bad ? 'bad' : ''; clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), bad ? 5000 : 2200); }
   function sv(kind, txt) { const e = $('sv'); e.className = 'sv ' + kind; e.textContent = txt; }
 
@@ -142,6 +167,7 @@
     Object.keys(ROSTER).sort((a, b) => a.localeCompare(b, 'uk', { numeric: true })).forEach(c => s.add(new Option(c, c)));
     let last = ''; try { last = localStorage.getItem('seat_cls') || ''; } catch (e) {}
     if (last && ROSTER[last]) s.value = last;
+    try { $('room-sel').value = localStorage.getItem('seat_room') || ''; } catch (e) {}
     $('date').value = todayIso(); loadAll();
   }
 
@@ -151,28 +177,34 @@
     if (!L || !L.grid) return null;
     L.rows = L.grid.length; L.cols = Math.max(1, ...L.grid.map(r => r.length)); L.seats = Math.max(1, ...L.grid.flat().map(d => d.length));
     L.grid = L.grid.map(r => Array.from({ length: L.cols }, (_, i) => Array.from({ length: L.seats }, (_, k) => (r[i] || [])[k] || '')));
-    L.board = L.board === 'top' ? 'top' : 'bottom'; L.win = ['left', 'none'].includes(L.win) ? L.win : 'right'; return L;
+    L.board = L.board === 'top' ? 'top' : 'bottom'; L.shape = L.shape === 'table' ? 'table' : ''; L.top = Math.max(0, Math.min(4, +L.top || 0)); L.bot = Math.max(0, Math.min(4, +L.bot || 0)); L.win = ['left', 'none'].includes(L.win) ? L.win : 'right'; return L;
   }
   async function loadAll() {
     const my = ++loadSeq, c = cls(); if (!c) return;
-    try { localStorage.setItem('seat_cls', c); } catch (e) {}
+    try { localStorage.setItem('seat_cls', c); localStorage.setItem('seat_room', room()); } catch (e) {}
     sv('', 'Завантаження…');
     try {
-      const [a, b] = await Promise.all([api('t_seat_get', { cls: c }), api('t_att_get', { cls: c, date: $('date').value, lesson: $('lesson').value })]);
+      const [a, b] = await Promise.all([api('t_seat_get', { cls: c, room: room() }), api('t_att_get', { cls: c, date: $('date').value, lesson: $('lesson').value })]);
       if (my !== loadSeq) return;
-      LAY = normLayout(a.layout) || null; MARKS = b.marks || {}; dirty = false; sv('', '');
+      LAY = normLayout(a.layout) || null; MARKS = b.marks || {}; GRADES = b.grades || {}; dirty = false; sv('', '');
       if (!LAY) { LAY = emptyLayout(4, 3, 2); if (mode === 'att') { mode = 'edit'; } }
       draw();
     } catch (e) { if (e.message !== 'pin') sv('bad', 'Помилка: ' + e.message); }
   }
-  ['cls', 'date', 'lesson'].forEach(id => $(id).addEventListener('change', () => { if (dirty && !confirm('Є незбережені зміни розсадки. Перейти без збереження?')) return; loadAll(); }));
+  ['cls', 'date', 'lesson', 'room-sel'].forEach(id => $(id).addEventListener('change', () => { if (dirty && !confirm('Є незбережені зміни розсадки. Перейти без збереження?')) return; loadAll(); }));
   $('m-att').onclick = () => { if (dirty && !confirm('Є незбережені зміни розсадки. Перейти без збереження?')) return; mode = 'att'; if (dirty) loadAll(); else draw(); };
   $('m-edit').onclick = () => { mode = 'edit'; draw(); };
   $('m-rem').onclick = () => { remMode = !remMode; $('m-rem').className = 'btn ' + (remMode ? 'on' : 'ghost'); if (mode !== 'att') { mode = 'att'; draw(); } else drawAtt(); };
 
   function seated() { return new Set(LAY.grid.flat(2).filter(Boolean)); }
+  function tableHtml(d, f) {   // великий стіл: місця навколо (угорі, зліва, справа, унизу)
+    const L = LAY, t = Math.min(+L.top || 0, d.length), b = Math.min(+L.bot || 0, d.length - t), rest = d.length - t - b, l = Math.ceil(rest / 2);
+    const part = (a, z) => d.slice(a, z).map((nm, i) => f(nm, a + i)).join('');
+    return '<div class="tbl"><div class="tt">' + part(0, t) + '</div><div class="tm"><div class="ts">' + part(t, t + l) + '</div><div class="tbody"></div><div class="ts">' + part(t + l, t + rest) + '</div></div><div class="tt">' + part(t + rest, d.length) + '</div></div>';
+  }
+  const isTbl = () => LAY && LAY.shape === 'table';
   function roomHtml(inner) {
-    const L = LAY, desks = '<div class="desks" style="grid-template-columns:repeat(' + L.cols + ',1fr)">' + inner + '</div>';
+    const L = LAY, desks = '<div class="desks' + (isTbl() ? ' tbls' : '') + '" style="grid-template-columns:repeat(' + L.cols + ',1fr)">' + inner + '</div>';
     const win = L.win === 'none' ? '' : '<div class="win">ВІКНА</div>';
     return '<div class="room ' + (L.board === 'top' ? 'top-board' : '') + '"><div class="hall ' + (L.win === 'left' ? 'win-left' : '') + '">' + desks + win + '</div><div class="board">ДОШКА</div></div>';
   }
@@ -191,8 +223,8 @@
   function tallySvg(n) {
     let o = '';
     for (let g = 0; g < Math.ceil(n / 5); g++) {
-      const k = Math.min(5, n - g * 5), w = 4 * 6 + 4;
-      let p = ''; for (let i = 0; i < Math.min(k, 4); i++) p += '<line x1="' + (3 + i * 6) + '" y1="2" x2="' + (3 + i * 6) + '" y2="20"/>';
+      const k = Math.min(5, n - g * 5), w = 28; let p = '';
+      for (let i = 0; i < Math.min(k, 4); i++) p += '<line x1="' + (3 + i * 6) + '" y1="2" x2="' + (3 + i * 6) + '" y2="20"/>';
       if (k === 5) p += '<line x1="0" y1="14" x2="' + w + '" y2="8"/>';
       o += '<svg viewBox="0 0 ' + w + ' 22" width="' + w + '">' + p + '</svg>';
     }
@@ -200,46 +232,73 @@
   }
   function seatBtn(name) {
     if (!name) return '<div class="seat empty"></div>';
-    const r = REM[name] || 0, tl = r || remMode ? '<div class="tl">' + tallySvg(r) + (remMode && r ? '<button class="rm" data-rm="' + esc(name) + '">−</button>' : '') + '</div>' : '';
-    return '<div class="sw2">' + seatBtn0(name) + tl + '</div>';
-  }
-  function seatBtn0(name) {
-    const m = MARKS[name] || ''; return '<button class="seat ' + (m === 'Н' ? 'n' : m === 'З' ? 'z' : '') + '" data-n="' + esc(name) + '">' + (m ? '<span class="tag">' + m + '</span>' : '') + esc(short(name)) + '</button>';
+    const m = MARKS[name] || '', g = GRADES[name] || '', r = REM[name] || '';
+    const tl = r || remMode ? '<span class="tl">' + tallySvg(r || 0) + (remMode && r ? '<span class="rm" data-rm="' + esc(name) + '">−</span>' : '') + '</span>' : '';
+    return '<button class="seat ' + (m === 'Н' ? 'n' : g ? 'g' : '') + '" data-n="' + esc(name) + '">' + (m ? '<span class="tag">' + m + '</span>' : g ? '<span class="tag">' + esc(g) + '</span>' : '') + esc(short(name)) + tl + '</button>';
   }
   function drawAtt() {
     loadRem(); $('att-view').classList.toggle('rmode', remMode);
-    $('room').innerHTML = roomHtml(LAY.grid.flat().map(d => '<div class="desk">' + d.map(seatBtn).join('') + '</div>').join(''));
+    $('room').innerHTML = roomHtml(LAY.grid.flat().map(d => isTbl() ? tableHtml(d, seatBtn) : '<div class="desk' + (d.length > 3 ? ' big' : '') + '">' + d.map(seatBtn).join('') + '</div>').join(''));
     const s = seated(), rest = (ROSTER[cls()] || []).filter(n => !s.has(n));
     $('pool').innerHTML = rest.length ? '<div class="muted" style="margin-bottom:6px">Без місця в схемі:</div>' + rest.map(seatBtn).join('') : '';
-    const vals = Object.values(MARKS), n = vals.filter(v => v === 'Н').length, z = vals.filter(v => v === 'З').length;
+    const n = Object.values(MARKS).filter(v => v === 'Н').length, ng = Object.keys(GRADES).length;
     const rs = Object.values(REM).reduce((a, b) => a + b, 0);
-    $('sum').textContent = 'Н: ' + n + ' · З: ' + z + (rs ? ' · Зауважень: ' + rs : '');
+    $('sum').textContent = 'Н: ' + n + (ng ? ' · Оцінок: ' + ng : '') + (rs ? ' · Зауважень: ' + rs : '');
   }
-  let pending = 0;
-  document.addEventListener('click', async e => {
+  let chain = Promise.resolve(), pending = 0;
+  const send = (action, data, onFail) => {   // запити йдуть суворо по черзі, щоб порядок кліків збігався з порядком запису
+    pending++; sv('', 'Зберігаю…');
+    chain = chain.then(() => api(action, Object.assign({ cls: cls(), date: $('date').value, lesson: $('lesson').value }, data)))
+      .then(() => { pending--; if (!pending) sv('ok', '✓ Записано в журнал'); })
+      .catch(err => { pending--; onFail(); sv('bad', 'Не збережено: ' + (err.message === 'ambiguous' ? 'учня не вдалося однозначно знайти в журналі' : err.message)); if (err.message !== 'pin') toast('Не вдалося записати для ' + short(data.name), true); });
+    return chain;
+  };
+  function setAbs(name, nxt) {   // Н ↔ порожньо
+    const old = MARKS[name] || ''; if (nxt) MARKS[name] = nxt; else delete MARKS[name]; drawAtt();
+    send('t_att_set', { name, mark: nxt }, () => { if (old) MARKS[name] = old; else delete MARKS[name]; drawAtt(); });
+  }
+  function setGrade(name, g) {
+    const old = GRADES[name] || ''; if (g) GRADES[name] = g; else delete GRADES[name]; drawAtt();
+    send('t_grade_set', { name, grade: g }, () => { if (old) GRADES[name] = old; else delete GRADES[name]; drawAtt(); });
+  }
+  /* повноекранний вибір оцінки: тап по учню */
+  function openPicker(name) {
+    closePicker(); const cur = GRADES[name] || '', isN = MARKS[name] === 'Н', box = document.createElement('div'); box.id = 'gp'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Оцінка для ' + name);
+    let btns = ''; for (let i = 1; i <= 12; i++) btns += '<button data-g="' + i + '" class="' + (String(i) === cur ? 'cur' : '') + '">' + i + '</button>';
+    box.innerHTML = '<div class="nm">' + esc(name) + '</div><div class="sub">' + esc($('date').value) + (cur ? ' · зараз: ' + cur : '') + (isN ? ' · відмічено Н' : '') + '</div><div class="grid">' + btns + '</div>' +
+      '<div class="row2"><button class="abs" data-a="1">' + (isN ? 'Зняти Н' : 'Н — відсутній') + '</button><button class="clr" data-c="1">Прибрати оцінку</button></div>' +
+      (isN ? '<div class="row2"><button class="mk" data-m="1" style="grid-column:1/3">Призначити відпрацювання (+14 днів)</button></div>' : '') + '<div class="row2"><button class="cls" data-x="1" style="grid-column:1/3">Закрити</button></div>';
+    box.addEventListener('click', e => {
+      const t = e.target.closest('button'); if (!t) { if (e.target === box) closePicker(); return; }
+      if (t.dataset.g) { setGrade(name, t.dataset.g); if (isN) setAbs(name, ''); }
+      else if (t.dataset.a) setAbs(name, isN ? '' : 'Н');
+      else if (t.dataset.c) setGrade(name, '');
+      else if (t.dataset.m) { const dt = $('date').value; sv('', 'Створюю відпрацювання…'); api('t_mk_quick', { group: cls(), name, date: dt }).then(r => sv('ok', r.dup ? 'Відпрацювання на цю дату вже є' : '✓ Відпрацювання призначено до ' + r.due.split('-').reverse().join('.'))).catch(e => { if (e.message !== 'pin') sv('bad', 'Не вдалося: ' + e.message); }); }
+      closePicker();
+    });
+    document.body.appendChild(box); try { history.pushState({ gp: 1 }, ''); } catch (e) {}
+  }
+  function closePicker() { const b = $('gp'); if (b) b.remove(); }
+  window.addEventListener('popstate', closePicker);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closePicker(); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('#att-view .seat[data-n]'); if (!b) return;
     const rm = e.target.closest('[data-rm]');
     if (rm) { const n = rm.dataset.rm; if ((REM[n] || 0) > 1) REM[n]--; else delete REM[n]; saveRem(); drawAtt(); return; }
-    const rb = remMode && e.target.closest('#att-view .seat[data-n]');
-    if (rb) { const n = rb.dataset.n; REM[n] = (REM[n] || 0) + 1; saveRem(); drawAtt(); return; }
-    const b = e.target.closest('#att-view .seat[data-n]'); if (!b) return;
-    const name = b.dataset.n, old = MARKS[name] || '', nxt = old === '' ? 'Н' : old === 'Н' ? 'З' : '';
-    if (nxt) MARKS[name] = nxt; else delete MARKS[name];
-    drawAtt(); pending++; sv('', 'Зберігаю…');
-    try { await api('t_att_set', { cls: cls(), date: $('date').value, lesson: $('lesson').value, name, mark: nxt }); pending--; if (!pending) sv('ok', '✓ Записано в журнал'); }
-    catch (err) {
-      pending--; if (old) MARKS[name] = old; else delete MARKS[name]; drawAtt();
-      sv('bad', 'Не збережено: ' + (err.message === 'ambiguous' ? 'учня не вдалося однозначно знайти в журналі' : err.message)); if (err.message !== 'pin') toast('Не вдалося записати для ' + short(name), true);
-    }
+    if (remMode) { const n = b.dataset.n; REM[n] = (REM[n] || 0) + 1; saveRem(); drawAtt(); return; }
+    openPicker(b.dataset.n);
   });
 
   /* ---------- налаштування розсадки ---------- */
   function drawEdit() {
     const L = LAY; $('e-rows').value = L.rows; $('e-cols').value = L.cols; $('e-seats').value = L.seats; $('e-board').value = L.board; $('e-win').value = L.win;
     const opts = ['<option value="">—</option>'].concat((ROSTER[cls()] || []).map(n => '<option value="' + esc(n) + '">' + esc(short(n)) + '</option>'));
-    $('e-room').innerHTML = roomHtml(L.grid.map((r, ri) => r.map((d, ci) => '<div class="desk">' + d.map((nm, k) => {
+    const selHtml = (ri, ci) => (nm, k) => {
       const extra = nm && !(ROSTER[cls()] || []).includes(nm) ? '<option value="' + esc(nm) + '" selected>' + esc(short(nm)) + ' (не зі списку)</option>' : '';
       return '<select class="seat-sel" data-r="' + ri + '" data-c="' + ci + '" data-k="' + k + '">' + opts.join('').replace('value="' + esc(nm) + '"', 'value="' + esc(nm) + '" selected') + extra + '</select>';
-    }).join('') + '</div>').join('')).join(''));
+    };
+    $('e-shape').value = L.shape === 'table' ? 'table' : ''; $('tbl-ctl').classList.toggle('hidden', L.shape !== 'table'); $('e-top').value = L.top == null ? 2 : L.top; $('e-bot').value = L.bot == null ? 0 : L.bot;
+    $('e-room').innerHTML = roomHtml(L.grid.map((r, ri) => r.map((d, ci) => isTbl() ? tableHtml(d, selHtml(ri, ci)) : '<div class="desk' + (d.length > 3 ? ' big' : '') + '">' + d.map(selHtml(ri, ci)).join('') + '</div>').join('')).join(''));
     // значення (якщо імені немає серед варіантів — додано окремо)
     $('e-room').querySelectorAll('select').forEach(s => { const nm = L.grid[+s.dataset.r][+s.dataset.c][+s.dataset.k]; if (nm && ![...s.options].some(o => o.value === nm)) s.add(new Option(short(nm) + ' (не зі списку)', nm)); s.value = nm; });
     const st = seated(), rest = (ROSTER[cls()] || []).filter(n => !st.has(n));
@@ -247,11 +306,13 @@
     sv(dirty ? 'bad' : '', dirty ? 'Є незбережені зміни' : '');
   }
   function resize() {
-    const L = LAY, rows = Math.max(1, Math.min(10, +$('e-rows').value || 1)), cols = Math.max(1, Math.min(8, +$('e-cols').value || 1)), seats = Math.max(1, Math.min(3, +$('e-seats').value || 1));
+    const L = LAY, rows = Math.max(1, Math.min(10, +$('e-rows').value || 1)), cols = Math.max(1, Math.min(8, +$('e-cols').value || 1)), seats = Math.max(1, Math.min(16, +$('e-seats').value || 1));
     L.grid = Array.from({ length: rows }, (_, r) => Array.from({ length: cols }, (_, c) => Array.from({ length: seats }, (_, k) => ((L.grid[r] || [])[c] || [])[k] || '')));
     L.rows = rows; L.cols = cols; L.seats = seats; dirty = true; drawEdit();
   }
   ['e-rows', 'e-cols', 'e-seats'].forEach(id => $(id).addEventListener('change', resize));
+  $('e-shape').onchange = () => { LAY.shape = $('e-shape').value; if (LAY.shape === 'table' && !LAY.top && !LAY.bot) LAY.top = 2; dirty = true; drawEdit(); };
+  ['e-top', 'e-bot'].forEach(id => $(id).addEventListener('change', () => { LAY.top = Math.max(0, Math.min(4, +$('e-top').value || 0)); LAY.bot = Math.max(0, Math.min(4, +$('e-bot').value || 0)); dirty = true; drawEdit(); }));
   $('e-board').onchange = () => { LAY.board = $('e-board').value; dirty = true; drawEdit(); };
   $('e-win').onchange = () => { LAY.win = $('e-win').value; dirty = true; drawEdit(); };
   document.addEventListener('change', e => {
@@ -260,6 +321,11 @@
     if (v) L.grid.forEach(r => r.forEach(d => d.forEach((x, k) => { if (x === v) d[k] = ''; })));
     L.grid[+s.dataset.r][+s.dataset.c][+s.dataset.k] = v; dirty = true; drawEdit();
   });
+  $('e-tables').onclick = () => {   // кілька великих столів: один ряд, кожен стіл — одна «парта» з багатьма місцями
+    const n = Math.max(1, Math.min(8, parseInt(prompt('Скільки великих столів?', '2'), 10) || 0)); if (!n) return;
+    const cnt = (ROSTER[cls()] || []).length, seats = Math.max(2, Math.min(16, Math.ceil(cnt / n)));
+    LAY = emptyLayout(1, n, seats); LAY.shape = 'table'; LAY.top = 2; LAY.bot = 0; dirty = true; drawEdit(); toast('Створено ' + n + ' ст. по ' + seats + ' місць. Тепер «Заповнити за абеткою» або оберіть учнів вручну');
+  };
   $('e-fill').onclick = () => {
     if (!confirm('Розсадити всіх за абеткою, починаючи з першого ряду? Поточну схему буде замінено.')) return;
     const names = (ROSTER[cls()] || []).slice().sort((a, b) => a.localeCompare(b, 'uk')); let i = 0;
@@ -274,13 +340,14 @@
     catch (err) { toast('Не вдалося прочитати файл схеми', true); }
   };
   $('e-save').onclick = async () => {
-    try { await api('t_seat_save', { cls: cls(), json: JSON.stringify(LAY) }); dirty = false; toast('Розсадку збережено'); sv('ok', '✓ Збережено'); }
+    try { await api('t_seat_save', { cls: cls(), room: room(), json: JSON.stringify(LAY) }); dirty = false; toast('Розсадку збережено'); sv('ok', '✓ Збережено'); }
     catch (err) { if (err.message !== 'pin') toast('Не вдалося зберегти: ' + err.message, true); }
   };
   window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   boot();
 })();
 </script>
+<script src="nav.js"></script>
 <script>
 /* ---------- годинник уроку ---------- */
 (() => {
