@@ -1,7 +1,7 @@
 /* Сервіс-воркер кабінету вчителя: сторінки відкриваються навіть при слабкому зв'язку.
    Сторінки учнів (index.html, live.html) і запити до Apps Script він не чіпає. */
-const CACHE = 'boikotools-v6', FONTS = 'boikotools-fonts-v1';
-const SHELL = ['editor.html', 'makeup.html', 'plan.html', 'grades.html', 'materials.html', 'journal.html', 'students.html', 'setup.html', 'start.html',
+const CACHE = 'boikotools-v7', FONTS = 'boikotools-fonts-v1';
+const SHELL = ['home.html', 'ui.css', 'editor.html', 'makeup.html', 'plan.html', 'grades.html', 'materials.html', 'journal.html', 'students.html', 'setup.html', 'start.html',
   'seating.html', 'live-teacher.html', 'docs.html', 'config.js', 'nav.js', 'qr.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting()));
@@ -33,7 +33,7 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (u.origin !== location.origin) return;                                   // Apps Script та інше — завжди напряму
-  if (/\/(index|live)\.html$/.test(u.pathname) || u.pathname.endsWith('/')) return;   // сторінки учнів — лише з мережі
+  if (/\/(index|live|links|m)\.html$/.test(u.pathname) || u.pathname.endsWith('/')) return;   // сторінки учнів — лише з мережі
   if (/\.(html|js|css|webmanifest)$/.test(u.pathname)) { e.respondWith(netFirst(r, 3000)); return; }
   e.respondWith(caches.match(r).then(hit => hit || fetch(r).then(res => { if (res.ok) { const c = res.clone(); caches.open(CACHE).then(x => x.put(r, c)); } return res; })));
 });

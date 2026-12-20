@@ -619,7 +619,7 @@
     applyInfo(); applyCtrl(INFO.ctrl);
   }
   function init() {
-    if (!TEST_ID) { location.replace('docs.html'); return; }   // відкрито корінь сайту без посилання на роботу — показуємо документацію
+    if (!TEST_ID) { location.replace('links.html' + location.search); return; }   // корінь сайту без посилання на роботу — сторінка з матеріалами для учнів
     if (PREVIEW) {
       let t = null;
       try { t = JSON.parse(localStorage.getItem('preview_' + PREVIEW) || 'null'); } catch (e) {}

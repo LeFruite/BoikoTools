@@ -7,103 +7,168 @@
 <script src="config.js"></script>
 <script src="qr-lite.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#1f7a5a">
+<meta name="theme-color" content="#12202a">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="BoikoTools">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css">
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
-
 <style>
-  :root { --bg:#f3f1ea; --card:#fff; --ink:#1d2a2e; --muted:#667378; --line:#dcd9ce; --accent:#1f7a5a; --accent-dark:#17614a; --accent-soft:#e3f2ec; --bad:#c0392b; --bad-soft:#fbe0dc; --amber:#b87503; --amber-soft:#fdefc9; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
-  .hidden { display:none !important; }
-  .top { background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
-  .top-in { max-width:1100px; margin:0 auto; padding:10px 16px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-  .brand { font-weight:800; font-size:18px; flex:1; min-width:180px; }
-  .wrap { max-width:1100px; margin:0 auto; padding:16px; }
-  .panel { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
-  .btn { border:1.5px solid var(--accent); background:var(--accent); color:#fff; border-radius:10px; padding:9px 16px; font:inherit; font-weight:700; cursor:pointer; text-decoration:none; display:inline-block; }
-  .btn:hover { background:var(--accent-dark); }
-  .btn.ghost { background:#fff; color:var(--ink); border-color:var(--line); } .btn.ghost:hover { border-color:var(--accent); }
-  .btn.on { background:var(--accent-soft); color:var(--accent-dark); border-color:var(--accent); }
-  .btn[disabled] { opacity:.45; cursor:default; }
-  input, select { font:inherit; padding:8px 10px; border:1.5px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); max-width:100%; }
-  label.f { display:block; font-size:13px; font-weight:700; color:var(--muted); margin-bottom:3px; }
-  .ctl { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin-bottom:14px; }
-  .muted { color:var(--muted); } .err { color:var(--bad); font-weight:600; }
-  h1 { margin:0 0 10px; font-size:24px; }
-  #toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 18px; border-radius:10px; z-index:20; max-width:90vw; }
-  #toast.bad { background:var(--bad); }
+  .wrap { max-width: 920px; }
+  h1 { font-size: 26px; letter-spacing: -.02em; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 0 0 12px; }
+  .intro { color: var(--muted); margin: 0 0 18px; max-width: 62ch; }
 
-  .up { border:2px dashed var(--line); border-radius:12px; padding:16px; text-align:center; background:#faf9f5; }
-  .up.over { border-color:var(--accent); background:var(--accent-soft); }
-  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; text-align:left; } @media (max-width:640px) { .grid2 { grid-template-columns:1fr; } }
-  .mrow { border:1px solid var(--line); border-radius:12px; padding:12px; margin:8px 0; background:#fff; }
-  .mrow .t { font-weight:800; } .mrow .ln { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; align-items:center; }
-  .mrow input.lk { flex:1; min-width:200px; font-size:14px; }
-  .mrow .qr { background:#fff; padding:6px; border:1px solid var(--line); border-radius:8px; margin-top:8px; display:inline-block; }
-  h3.fh { margin:16px 0 4px; font-size:15px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
-  .btn.sm { padding:6px 12px; font-size:14px; }
+  /* додавання */
+  .seg { display: inline-flex; background: #e1e8ea; border-radius: 11px; padding: 4px; gap: 4px; margin-bottom: 14px; }
+  .seg button { border: 0; background: transparent; border-radius: 8px; padding: 9px 18px; min-height: 40px; font-weight: 700; cursor: pointer; color: var(--muted); }
+  .seg button[aria-selected="true"] { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+  .grid .full { grid-column: 1 / -1; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+  .urlrow { position: relative; }
+  .urlrow .tag { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+  .quick { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .quick button { border: 1px dashed var(--line); background: #fff; border-radius: 999px; padding: 4px 12px; min-height: 32px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .quick button:hover { border-color: var(--primary); color: var(--primary); }
+  .drop { border: 2px dashed var(--line); border-radius: 12px; padding: 16px; text-align: center; background: #f8fafa; }
+  .drop.over { border-color: var(--primary); background: var(--primary-soft); }
+  .vis { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 14px; border-radius: 10px; background: var(--ok-soft); }
+  .vis.off { background: var(--mark-soft); }
+  .vis small { color: #3d4a52; flex: 1; min-width: 200px; }
+
+  /* список */
+  .bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 26px 0 12px; }
+  .bar .in { max-width: 280px; }
+  .bar .cnt { margin-left: auto; color: var(--muted); font-size: 14px; }
+  .fgroup { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+  .cls-h { font-size: 15px; font-weight: 700; color: var(--muted); margin: 22px 0 8px; padding-bottom: 5px; border-bottom: 2px solid var(--ink); }
+  .m { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-items: center; }
+  .m.off { background: repeating-linear-gradient(135deg, #fff, #fff 10px, #fbf6e8 10px, #fbf6e8 20px); border-left: 4px solid var(--mark); }
+  .m .t { font-weight: 700; font-size: 17px; overflow-wrap: anywhere; line-height: 1.3; }
+  .m .meta { color: var(--muted); font-size: 14px; margin-top: 3px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .m .acts { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
+  .m .qrbox { grid-column: 1 / -1; }
+  .m .qr { background: #fff; padding: 8px; border: 1px solid var(--line); border-radius: 10px; display: inline-block; }
+  @media (max-width: 560px) { .m { grid-template-columns: minmax(0, 1fr); } .m .sw { justify-self: start; } }
+  .empty { text-align: center; padding: 36px 16px; color: var(--muted); border: 2px dashed var(--line); border-radius: 12px; }
+  .empty b { display: block; color: var(--ink); font-size: 18px; margin-bottom: 4px; }
+  .fine { font-size: 14px; color: var(--muted); max-width: 70ch; margin-top: 22px; }
+
+  /* вікна */
+  .ov { position: fixed; inset: 0; background: rgba(18,32,42,.55); z-index: 50; display: grid; place-items: center; padding: 16px; overflow: auto; }
+  .dlg { background: #fff; border-radius: 14px; padding: 20px; width: 100%; max-width: 520px; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+  .dlg h2 { margin-bottom: 14px; }
+  .dlg .foot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
 </style>
 </head>
 <body>
-<div class="top"><div class="top-in"><div class="brand">Матеріали</div>
-  <a class="btn ghost" href="editor.html">Кабінет вчителя</a></div></div>
+<div class="top"><div class="top-in">
+  <a class="brand" href="home.html"><i></i>BoikoTools</a><span class="crumb">Матеріали</span>
+  <a class="btn ghost" href="home.html">Головна</a>
+  <a class="btn ghost" id="stud" href="links.html" target="_blank" rel="noopener">Так бачать учні</a>
+</div></div>
+
 <div class="wrap">
   <div id="login" class="panel hidden" style="max-width:380px;margin:40px auto">
-    <h1>Пін вчителя</h1><input id="pin" type="password" placeholder="Пін" style="width:100%"><div style="height:10px"></div>
-    <button class="btn" id="login-go" style="width:100%">Увійти</button><div class="err" id="lerr"></div>
+    <h1>Пін-код вчителя</h1><div style="height:8px"></div>
+    <input class="in" id="pin" type="password" placeholder="Пін-код" autocomplete="current-password"><div style="height:10px"></div>
+    <button class="btn" id="login-go" style="width:100%">Увійти</button><div class="err" id="lerr" style="margin-top:8px"></div>
   </div>
+
   <div id="app" class="hidden">
+    <h1>Матеріали</h1>
+    <p class="intro">Тут усі посилання з ваших уроків: презентації Canva, відео, документи й власні HTML-сторінки. Учні бачать лише те, що має позначку «Видно учням». Відпрацювання й чернетки залишайте без неї.</p>
+
     <div class="panel">
-      <h1 style="font-size:20px">Додати свою HTML-сторінку</h1>
-      <div class="muted" style="font-size:14px">Будь-який готовий файл .html (гра, тест, інтерактив, презентація) з'явиться на вашому сайті за коротким посиланням і QR-кодом. Не потрібно нічого завантажувати на GitHub.</div>
-      <div class="up" id="drop" style="margin-top:10px"><button class="btn" id="pick">Вибрати файл .html</button><input type="file" id="file" accept=".html,.htm,text/html" class="hidden"><div class="muted" id="fname" style="margin-top:6px">або перетягніть файл сюди</div>
-        <div class="grid2"><div><label class="f">Назва</label><input id="title" type="text" style="width:100%"></div><div><label class="f">Папка / клас</label><input id="folder" type="text" list="fl" placeholder="6 клас" style="width:100%"><datalist id="fl"></datalist></div></div>
-        <div style="margin-top:10px"><button class="btn" id="send" disabled>Опублікувати</button> <span id="smsg" class="muted"></span></div>
+      <h2>Додати матеріал</h2>
+      <div class="seg" role="tablist"><button type="button" role="tab" id="m-link" aria-selected="true">Посилання</button><button type="button" role="tab" id="m-file" aria-selected="false">HTML-файл</button></div>
+      <div class="grid">
+        <div class="full" id="f-url"><label class="f" for="url">Посилання (Canva, Google, YouTube або будь-яке інше)</label>
+          <div class="urlrow"><input class="in" id="url" type="url" inputmode="url" placeholder="https://www.canva.com/design/…" autocomplete="off" style="padding-right:110px"><span class="tag hidden" id="utag"></span></div></div>
+        <div class="full hidden" id="f-file"><div class="drop" id="drop"><button type="button" class="btn" id="pick">Вибрати файл .html</button><input type="file" id="file" accept=".html,.htm,text/html" class="hidden"><div class="muted" id="fname" style="margin-top:8px">або перетягніть файл сюди. Гра, інтерактив чи презентація до 6 МБ.</div></div></div>
+        <div class="full"><label class="f" for="title">Назва</label><input class="in" id="title" type="text" maxlength="120" placeholder="Наприклад, «Будова клітини»"></div>
+        <div><label class="f" for="folder">Клас</label><input class="in" id="folder" type="text" list="fl" maxlength="40" placeholder="6 клас" autocomplete="off"><datalist id="fl"></datalist><div class="quick" id="qf"></div></div>
+        <div><label class="f" for="date">Дата уроку</label><input class="in" id="date" type="date"></div>
+        <div class="full"><label class="f" for="lesson">Тема уроку (необов'язково)</label><input class="in" id="lesson" type="text" maxlength="120" placeholder="Допоможе учням знайти матеріал"></div>
+        <div class="full vis" id="visbox"><label class="sw"><input type="checkbox" id="vis" checked><span class="tr"></span><span id="vis-l">Видно учням</span></label><small id="vis-h"></small></div>
       </div>
+      <div style="margin-top:16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><button class="btn" id="send" disabled>Додати</button><span id="smsg" class="muted"></span></div>
     </div>
-    <div class="ctl" style="margin-top:14px"><div><label class="f">Показати</label><select id="ff"></select></div><span class="muted" id="cnt"></span></div>
+
+    <div class="bar">
+      <input class="in" id="srch" type="search" placeholder="Знайти за назвою чи темою" aria-label="Пошук">
+      <div class="chips" id="vf" role="group" aria-label="Показати"></div>
+      <span class="cnt" id="cnt"></span>
+    </div>
+    <div class="fgroup"><div class="chips" id="cf" role="group" aria-label="Клас"></div></div>
     <div id="list"></div>
-    <p class="muted" style="font-size:13px">Сторінка відкривається в ізольованому вікні: вона працює (скрипти, звук, форми, відправка в Google Таблицю), але не має доступу до решти вашого сайту. Файл зберігається на вашому Google Диску (папка «Самостійні — матеріали»). Зовнішні бібліотеки з інтернету (Tailwind, іконки, шрифти) підвантажуються, як і зазвичай.</p>
+    <p class="fine">Приховане посилання не потрапляє на сторінку учнів і взагалі не віддається з сервера. Власну HTML-сторінку можна відкрити за прямим посиланням, навіть якщо вона прихована зі списку, тож не надсилайте його тим, кому воно не призначене.</p>
   </div>
 </div>
+
+<div id="ov" class="ov hidden"><div class="dlg" role="dialog" aria-modal="true" id="dlg"></div></div>
 <div id="toast" class="hidden"></div>
+
 <script>
 (() => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const cmp = (a, b) => a.localeCompare(b, 'uk', { numeric: true });
+  const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const TAG = { canva: ['canva', 'Canva'], page: ['page', 'Сторінка'], video: ['video', 'Відео'], google: ['google', 'Google'], link: ['', 'Посилання'] };
+  const typeOf = u => { let h = ''; try { h = new URL(u).hostname.toLowerCase(); } catch (e) { return ''; } return /(^|\.)(canva\.com|canva\.link)$/.test(h) ? 'canva' : /(^|\.)(youtube\.com|youtu\.be|vimeo\.com)$/.test(h) ? 'video' : /(^|\.)(google\.com|forms\.gle)$/.test(h) ? 'google' : 'link'; };
+  const tagHtml = t => { const x = TAG[t] || TAG.link; return '<span class="tag ' + x[0] + '">' + x[1] + '</span>'; };
+
   let PIN = ''; try { PIN = sessionStorage.getItem('pin') || ''; } catch (e) {}
-  let ITEMS = [], HTML = '', REPLACE = '';
-  function toast(m, bad) { const t = $('toast'); t.textContent = m; t.className = bad ? 'bad' : ''; clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), bad ? 6000 : 2600); }
+  let ITEMS = [], HTML = '', REPLACE = '', MODE = 'link', F = { vis: '', cls: '', q: '' };
+
+  function toast(m, bad) { const t = $('toast'); t.textContent = m; t.className = bad ? 'bad' : ''; clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), bad ? 7000 : 2600); }
+  const nice = m => m === 'unknown_action' ? 'Скрипт на сервері ще не оновлено: додайте до проєкту Apps Script файл Links.gs і створіть нову версію розгортання.' : m;
   async function api(action, data) {
     if (!SCRIPT_URL) throw new Error('Сайт ще не підключено до сервера: відкрийте start.html.');
     let r; try { r = await fetch(SCRIPT_URL, { method: 'POST', body: new URLSearchParams(Object.assign({ action, pin: PIN }, data || {})) }); } catch (e) { throw new Error('Немає зв\'язку із сервером'); }
-    let j; try { j = await r.json(); } catch (e) { throw new Error('Сервер відповів незрозуміло. Опублікуйте оновлений Code.gs (Нова версія).'); }
+    let j; try { j = await r.json(); } catch (e) { throw new Error('Сервер відповів незрозуміло. Опублікуйте оновлений скрипт (Нова версія).'); }
     if (j.error === 'pin') { PIN = ''; try { sessionStorage.removeItem('pin'); } catch (e) {} showLogin(); throw new Error('pin'); }
-    if (j.error) throw new Error(j.error);
+    if (j.error) throw new Error(nice(j.error));
     return j;
   }
   function showLogin(msg) { $('app').classList.add('hidden'); $('login').classList.remove('hidden'); $('lerr').textContent = msg || ''; }
-  $('login-go').onclick = async () => { PIN = $('pin').value; try { await api('t_auth'); try { sessionStorage.setItem('pin', PIN); } catch (e) {} boot(); } catch (e) { $('lerr').textContent = e.message === 'pin' ? 'Невірний пін' : e.message; } };
+  $('login-go').onclick = async () => { PIN = $('pin').value; try { await api('t_auth'); try { sessionStorage.setItem('pin', PIN); } catch (e) {} boot(); } catch (e) { $('lerr').textContent = e.message === 'pin' ? 'Невірний пін-код' : e.message; } };
   $('pin').addEventListener('keydown', e => { if (e.key === 'Enter') $('login-go').click(); });
-  const link = id => new URL('m.html?id=' + id + (window.SCRIPT_FROM_STORAGE && window.SCRIPT_API_ID ? '&api=' + encodeURIComponent((String(window.SCRIPT_API_ID).match(/\/s\/([\w-]+)\/exec/) || [0, window.SCRIPT_API_ID])[1]) : ''), location.href).href;
-  const cmp = (a, b) => a.localeCompare(b, 'uk', { numeric: true });
 
-  /* вибір файлу */
+  const apiq = () => window.SCRIPT_FROM_STORAGE && window.SCRIPT_API_ID ? '&api=' + encodeURIComponent((String(window.SCRIPT_API_ID).match(/\/s\/([\w-]+)\/exec/) || [0, window.SCRIPT_API_ID])[1]) : '';
+  const pageLink = id => new URL('m.html?id=' + id + apiq(), location.href).href;
+  const shareLink = i => i.type === 'page' ? pageLink(i.id) : i.url;
+  $('stud').href = 'links.html' + (apiq() ? '?' + apiq().slice(1) : '');
+
+  /* ---------- додавання ---------- */
+  function setMode(m) {
+    MODE = m; $('m-link').setAttribute('aria-selected', m === 'link'); $('m-file').setAttribute('aria-selected', m === 'file');
+    $('f-url').classList.toggle('hidden', m !== 'link'); $('f-file').classList.toggle('hidden', m !== 'file'); canSend();
+  }
+  $('m-link').onclick = () => setMode('link'); $('m-file').onclick = () => setMode('file');
+  function canSend() { $('send').disabled = MODE === 'link' ? !/^https?:\/\/\S+/i.test($('url').value.trim()) : !HTML; }
+  $('url').addEventListener('input', () => {
+    const v = $('url').value.trim(), t = /^https?:\/\//i.test(v) ? typeOf(v) : '';
+    $('utag').classList.toggle('hidden', !t); if (t) { $('utag').className = 'tag ' + TAG[t][0]; $('utag').textContent = TAG[t][1]; } canSend();
+  });
+  function visHint() { const on = $('vis').checked; $('visbox').classList.toggle('off', !on); $('vis-l').textContent = on ? 'Видно учням' : 'Приховано від учнів'; $('vis-h').textContent = on ? "З'явиться на сторінці матеріалів для учнів." : 'Бачите лише ви. Підходить для відпрацювань і чернеток.'; }
+  $('vis').onchange = visHint;
   function setFile(f) {
     if (!f) return;
     if (f.size > 6 * 1024 * 1024) { toast('Файл завеликий (понад 6 МБ)', true); return; }
     const rd = new FileReader();
     rd.onload = () => {
       HTML = String(rd.result || '');
-      if (!/<\s*(html|body|script|div)/i.test(HTML)) { toast('Схоже, це не HTML-сторінка', true); HTML = ''; return; }
+      if (!/<\s*(html|body|script|div)/i.test(HTML)) { toast('Схоже, це не HTML-сторінка', true); HTML = ''; canSend(); return; }
       $('fname').textContent = f.name + ' · ' + Math.round(f.size / 1024) + ' КБ';
       const m = HTML.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
       if (!$('title').value) $('title').value = (m ? m[1] : f.name.replace(/\.html?$/i, '')).replace(/\s+/g, ' ').trim().slice(0, 120);
-      $('send').disabled = false;
+      canSend();
     };
     rd.readAsText(f, 'UTF-8');
   }
@@ -113,49 +178,105 @@
   ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
   drop.addEventListener('drop', e => setFile(e.dataTransfer.files[0]));
   $('send').onclick = async () => {
-    if (!HTML) return; $('send').disabled = true; $('smsg').textContent = 'Публікую…';
+    $('send').disabled = true; $('smsg').textContent = 'Додаю…';
+    const meta = { title: $('title').value, folder: $('folder').value, lesson: $('lesson').value, date: $('date').value, visible: $('vis').checked ? '1' : '0' };
     try {
-      const r = await api('t_mat_save', { html: HTML, title: $('title').value, folder: $('folder').value, id: REPLACE });
-      try { localStorage.setItem('mat_folder', $('folder').value); } catch (e) {}
-      HTML = ''; REPLACE = ''; $('file').value = ''; $('title').value = ''; $('fname').textContent = 'або перетягніть файл сюди'; $('smsg').textContent = '';
-      toast('Опубліковано'); await load(r.id);
-    } catch (e) { $('smsg').textContent = ''; if (e.message !== 'pin') toast(e.message, true); $('send').disabled = false; }
+      let id;
+      if (MODE === 'link') id = (await api('t_lnk_link_save', Object.assign({ url: $('url').value.trim() }, meta))).id;
+      else { id = (await api('t_mat_save', { html: HTML, title: meta.title, folder: meta.folder, id: REPLACE })).id; await api('t_lnk_update', Object.assign({ id }, { lesson: meta.lesson, date: meta.date }, REPLACE ? {} : { visible: meta.visible })); }
+      try { localStorage.setItem('mat_folder', meta.folder); } catch (e) {}
+      HTML = ''; REPLACE = ''; $('file').value = ''; $('url').value = ''; $('utag').classList.add('hidden'); $('title').value = ''; $('lesson').value = ''; $('fname').textContent = 'або перетягніть файл сюди. Гра, інтерактив чи презентація до 6 МБ.'; $('smsg').textContent = '';
+      toast(meta.visible === '1' ? 'Додано. Учні його бачать' : 'Додано. Учні його не бачать'); await load(id);
+    } catch (e) { $('smsg').textContent = ''; if (e.message !== 'pin') toast(e.message, true); }
+    canSend();
   };
 
-  /* список */
+  /* ---------- список ---------- */
+  const folderOf = i => i.folder || 'Без класу';
+  function chips(box, list, cur, on) {
+    box.innerHTML = list.map(([v, l]) => '<button type="button" class="chip" data-v="' + esc(v) + '" aria-pressed="' + (v === cur) + '">' + esc(l) + '</button>').join('');
+    box.onclick = e => { const b = e.target.closest('.chip'); if (b) on(b.dataset.v); };
+  }
   function draw(hot) {
-    const folders = Array.from(new Set(ITEMS.map(i => i.folder || 'Без папки'))).sort(cmp);
-    const cur = $('ff').value;
-    $('ff').innerHTML = '<option value="">Усі</option>' + folders.map(f => '<option>' + esc(f) + '</option>').join(''); if (folders.includes(cur)) $('ff').value = cur;
-    $('fl').innerHTML = Array.from(new Set(['5 клас', '6 клас', '7 клас', '8 клас', '9 клас', '10 клас', '11 клас'].concat(ITEMS.map(i => i.folder).filter(Boolean)))).map(f => '<option value="' + esc(f) + '">').join('');
-    const want = $('ff').value, show = folders.filter(f => !want || f === want);
-    $('cnt').textContent = ITEMS.length ? 'Сторінок: ' + ITEMS.length : '';
-    $('list').innerHTML = ITEMS.length ? show.map(f => '<h3 class="fh">' + esc(f) + '</h3>' + ITEMS.filter(i => (i.folder || 'Без папки') === f).map(i =>
-      '<div class="mrow" id="r' + i.id + '"><div class="t">' + esc(i.title) + '</div><div class="muted" style="font-size:13px">' + Math.round(i.size / 1024) + ' КБ · ' + esc(String(i.updated).slice(0, 10)) + '</div>' +
-      '<div class="ln"><input class="lk" readonly value="' + esc(link(i.id)) + '"><button class="btn sm" data-a="copy" data-id="' + i.id + '">Скопіювати</button><a class="btn ghost sm" href="' + esc(link(i.id)) + '" target="_blank" rel="noopener">Відкрити</a></div>' +
-      '<div class="ln"><button class="btn ghost sm" data-a="qr" data-id="' + i.id + '">QR-код</button><button class="btn ghost sm" data-a="meta" data-id="' + i.id + '">Назва / папка</button><button class="btn ghost sm" data-a="repl" data-id="' + i.id + '">Замінити файл</button><button class="btn ghost sm" data-a="del" data-id="' + i.id + '">Видалити</button></div>' +
-      '<div class="qrbox" id="q' + i.id + '"></div></div>').join('')).join('') : '<div class="muted" style="padding:10px">Поки нічого немає. Додайте першу сторінку вище.</div>';
+    const folders = Array.from(new Set(ITEMS.map(folderOf))).sort(cmp);
+    if (F.cls && !folders.includes(F.cls)) F.cls = '';
+    chips($('cf'), [['', 'Усі класи']].concat(folders.map(f => [f, f])), F.cls, v => { F.cls = v; draw(); });
+    const nOn = ITEMS.filter(i => i.visible).length;
+    chips($('vf'), [['', 'Усе'], ['1', 'Видно учням (' + nOn + ')'], ['0', 'Приховано (' + (ITEMS.length - nOn) + ')']], F.vis, v => { F.vis = v; draw(); });
+    const known = Array.from(new Set(['5 клас', '6 клас', '7 клас', '8 клас', '9 клас', '10 клас', '11 клас'].concat(ITEMS.map(i => i.folder).filter(Boolean))));
+    $('fl').innerHTML = known.map(f => '<option value="' + esc(f) + '">').join('');
+    $('qf').innerHTML = known.filter((f, n) => ITEMS.some(i => i.folder === f)).slice(0, 8).map(f => '<button type="button" data-q="' + esc(f) + '">' + esc(f) + '</button>').join('');
+    const q = F.q.trim().toLowerCase();
+    const rows = ITEMS.filter(i => (!F.cls || folderOf(i) === F.cls) && (!F.vis || (F.vis === '1') === i.visible) && (!q || (i.title + ' ' + i.lesson).toLowerCase().includes(q)));
+    $('cnt').textContent = ITEMS.length ? 'Показано ' + rows.length + ' з ' + ITEMS.length : '';
+    if (!ITEMS.length) { $('list').innerHTML = '<div class="empty"><b>Поки нічого немає</b>Вставте перше посилання у формі вище, наприклад презентацію з Canva.</div>'; return; }
+    if (!rows.length) { $('list').innerHTML = '<div class="empty"><b>Нічого не знайдено</b>Змініть слово пошуку або зніміть фільтри.</div>'; return; }
+    const by = {}; rows.forEach(i => (by[folderOf(i)] = by[folderOf(i)] || []).push(i));
+    const day = i => i.date || String(i.updated).slice(0, 10);
+    $('list').innerHTML = Object.keys(by).sort(cmp).map(f => (F.cls ? '' : '<div class="cls-h">' + esc(f) + '</div>') + by[f].sort((a, b) => day(b).localeCompare(day(a))).map(i =>
+      '<div class="m' + (i.visible ? '' : ' off') + '" id="r' + i.id + '"><div><div class="t">' + esc(i.title) + '</div>' +
+      '<div class="meta">' + tagHtml(i.type) + (i.date ? '<span>' + esc(i.date.split('-').reverse().join('.')) + '</span>' : '') + (i.lesson ? '<span>' + esc(i.lesson) + '</span>' : '') + '</div></div>' +
+      '<label class="sw"><input type="checkbox" data-a="vis" data-id="' + i.id + '"' + (i.visible ? ' checked' : '') + '><span class="tr"></span><span>' + (i.visible ? 'Видно учням' : 'Приховано') + '</span></label>' +
+      '<div class="acts"><a class="btn ghost sm" href="' + esc(i.type === 'page' ? pageLink(i.id) : i.url) + '" target="_blank" rel="noopener noreferrer">Відкрити</a>' +
+      '<button class="btn ghost sm" data-a="copy" data-id="' + i.id + '">Скопіювати посилання</button><button class="btn ghost sm" data-a="qr" data-id="' + i.id + '">QR-код</button>' +
+      '<button class="btn ghost sm" data-a="edit" data-id="' + i.id + '">Змінити</button><button class="btn ghost danger sm" data-a="del" data-id="' + i.id + '">Видалити</button></div>' +
+      '<div class="qrbox" id="q' + i.id + '"></div></div>').join('')).join('');
     if (hot) { const e = $('r' + hot); if (e) e.scrollIntoView({ block: 'center' }); }
   }
-  async function load(hot) { try { ITEMS = (await api('t_mat_list')).items.sort((a, b) => String(b.updated).localeCompare(String(a.updated))); draw(hot); } catch (e) { if (e.message !== 'pin') toast(e.message, true); } }
-  $('ff').onchange = () => draw();
-  document.addEventListener('click', async e => {
-    const b = e.target.closest('[data-a]'); if (!b) return; const id = b.dataset.id, it = ITEMS.find(x => x.id === id); if (!it) return;
-    if (b.dataset.a === 'copy') { const u = link(id); try { await navigator.clipboard.writeText(u); } catch (er) { const i = b.closest('.mrow').querySelector('.lk'); i.select(); document.execCommand('copy'); } toast('Посилання скопійовано'); }
-    else if (b.dataset.a === 'qr') { const box = $('q' + id); if (box.innerHTML) { box.innerHTML = ''; return; } try { box.innerHTML = '<div class="qr">' + QRLite.svg(link(id), 200) + '</div>'; } catch (er) { box.innerHTML = '<div class="muted">QR недоступний</div>'; } }
-    else if (b.dataset.a === 'meta') {
-      const t = prompt('Назва:', it.title); if (t === null) return; const f = prompt('Папка / клас (наприклад, 6 клас):', it.folder || ''); if (f === null) return;
-      try { await api('t_mat_meta', { id, title: t, folder: f }); it.title = t.trim() || it.title; it.folder = f.trim(); draw(id); toast('Збережено'); } catch (er) { if (er.message !== 'pin') toast(er.message, true); }
-    }
-    else if (b.dataset.a === 'repl') { REPLACE = id; $('title').value = it.title; $('folder').value = it.folder || ''; $('fname').textContent = 'Оберіть новий файл для «' + it.title + '» (посилання не зміниться)'; window.scrollTo({ top: 0, behavior: 'smooth' }); $('file').click(); }
-    else if (b.dataset.a === 'del') { if (!confirm('Видалити «' + it.title + '»? Посилання перестане працювати.')) return; try { await api('t_mat_del', { id }); ITEMS = ITEMS.filter(x => x !== it); draw(); toast('Видалено'); } catch (er) { if (er.message !== 'pin') toast(er.message, true); } }
+  async function load(hot) { try { ITEMS = (await api('t_lnk_list')).items; draw(hot); } catch (e) { if (e.message !== 'pin') { toast(e.message, true); $('list').innerHTML = '<div class="empty"><b>Не вдалося завантажити список</b>' + esc(e.message) + '</div>'; } } }
+  $('srch').addEventListener('input', e => { F.q = e.target.value; draw(); });
+  $('qf').onclick = e => { const b = e.target.closest('[data-q]'); if (b) $('folder').value = b.dataset.q; };
+
+  /* ---------- вікна ---------- */
+  function dialog(html) { $('dlg').innerHTML = html; $('ov').classList.remove('hidden'); const f = $('dlg').querySelector('input,button'); if (f) f.focus(); }
+  const closeDlg = () => $('ov').classList.add('hidden');
+  $('ov').addEventListener('mousedown', e => { if (e.target === $('ov')) closeDlg(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDlg(); });
+  function editDlg(it) {
+    dialog('<h2>Змінити матеріал</h2><div class="grid">' +
+      '<div class="full"><label class="f" for="e-t">Назва</label><input class="in" id="e-t" value="' + esc(it.title) + '" maxlength="120"></div>' +
+      (it.type !== 'page' ? '<div class="full"><label class="f" for="e-u">Посилання</label><input class="in" id="e-u" type="url" value="' + esc(it.url) + '"></div>' : '') +
+      '<div><label class="f" for="e-f">Клас</label><input class="in" id="e-f" list="fl" value="' + esc(it.folder) + '" maxlength="40"></div>' +
+      '<div><label class="f" for="e-d">Дата уроку</label><input class="in" id="e-d" type="date" value="' + esc(it.date) + '"></div>' +
+      '<div class="full"><label class="f" for="e-l">Тема уроку</label><input class="in" id="e-l" value="' + esc(it.lesson) + '" maxlength="120"></div>' +
+      '<div class="full vis' + (it.visible ? '' : ' off') + '"><label class="sw"><input type="checkbox" id="e-v"' + (it.visible ? ' checked' : '') + '><span class="tr"></span><span>Видно учням</span></label></div></div>' +
+      '<div class="err" id="e-err" style="margin-top:8px"></div>' +
+      '<div class="foot">' + (it.type === 'page' ? '<button class="btn ghost" id="e-repl" style="margin-right:auto">Замінити файл</button>' : '') + '<button class="btn ghost" id="e-x">Скасувати</button><button class="btn" id="e-ok">Зберегти</button></div>');
+    $('e-x').onclick = closeDlg;
+    if ($('e-repl')) $('e-repl').onclick = () => { closeDlg(); REPLACE = it.id; setMode('file'); $('title').value = it.title; $('folder').value = it.folder; $('lesson').value = it.lesson; $('date').value = it.date; $('vis').checked = it.visible; visHint(); $('fname').textContent = 'Оберіть новий файл для «' + it.title + '». Посилання не зміниться.'; window.scrollTo({ top: 0, behavior: 'smooth' }); $('file').click(); };
+    $('e-ok').onclick = async () => {
+      const d = { id: it.id, title: $('e-t').value, folder: $('e-f').value, lesson: $('e-l').value, date: $('e-d').value, visible: $('e-v').checked ? '1' : '0' };
+      if ($('e-u')) d.url = $('e-u').value.trim();
+      $('e-ok').disabled = true;
+      try { await api('t_lnk_update', d); closeDlg(); toast('Збережено'); await load(it.id); } catch (e) { $('e-ok').disabled = false; if (e.message !== 'pin') $('e-err').textContent = e.message; else closeDlg(); }
+    };
+  }
+  function delDlg(it) {
+    dialog('<h2>Видалити «' + esc(it.title) + '»?</h2><p class="muted" style="margin:0">' + (it.type === 'page' ? 'Посилання на цю сторінку перестане працювати.' : 'Учні більше не побачать це посилання. Сама презентація чи відео на своєму сайті залишиться.') + ' Скасувати видалення буде неможливо.</p><div class="foot"><button class="btn ghost" id="d-x">Залишити</button><button class="btn danger" id="d-ok">Видалити</button></div>');
+    $('d-x').onclick = closeDlg;
+    $('d-ok').onclick = async () => { try { await api('t_mat_del', { id: it.id }); ITEMS = ITEMS.filter(x => x !== it); closeDlg(); draw(); toast('Видалено'); } catch (e) { closeDlg(); if (e.message !== 'pin') toast(e.message, true); } };
+  }
+
+  document.addEventListener('change', async e => {
+    const c = e.target.closest('[data-a="vis"]'); if (!c) return; const it = ITEMS.find(x => x.id === c.dataset.id); if (!it) return;
+    const want = c.checked; it.visible = want; draw(it.id);
+    try { await api('t_lnk_update', { id: it.id, visible: want ? '1' : '0' }); toast(want ? 'Учні бачать «' + it.title + '»' : 'Приховано від учнів'); }
+    catch (er) { it.visible = !want; draw(it.id); if (er.message !== 'pin') toast(er.message, true); }
   });
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('button[data-a]'); if (!b) return; const id = b.dataset.id, it = ITEMS.find(x => x.id === id); if (!it) return;
+    if (b.dataset.a === 'copy') { const u = shareLink(it); try { await navigator.clipboard.writeText(u); } catch (er) { const t = document.createElement('textarea'); t.value = u; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); } toast('Посилання скопійовано'); }
+    else if (b.dataset.a === 'qr') { const box = $('q' + id); if (box.innerHTML) { box.innerHTML = ''; return; } try { box.innerHTML = '<div class="qr">' + QRLite.svg(shareLink(it), 200) + '</div>'; } catch (er) { box.innerHTML = '<div class="muted">QR-код для такого довгого посилання створити не вдалося</div>'; } }
+    else if (b.dataset.a === 'edit') editDlg(it);
+    else if (b.dataset.a === 'del') delDlg(it);
+  });
+
   async function boot() {
     if (!PIN) return showLogin();
     try { await api('t_auth'); } catch (e) { if (e.message !== 'pin') showLogin(e.message); return; }
     $('login').classList.add('hidden'); $('app').classList.remove('hidden');
     try { $('folder').value = localStorage.getItem('mat_folder') || ''; } catch (e) {}
-    load();
+    $('date').value = iso(new Date()); visHint(); canSend(); load();
   }
   boot();
 })();

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Матеріали до уроків</title>
+<meta name="theme-color" content="#12202a">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css">
+<script src="config.js"></script>
+<style>
+  .wrap { max-width: 860px; padding-bottom: 60px; }
+  h1 { font-size: clamp(26px, 5vw, 38px); line-height: 1.1; letter-spacing: -.02em; font-weight: 800; margin: 8px 0 6px; }
+  .lead { margin: 0 0 18px; color: var(--muted); max-width: 52ch; }
+  .tools { display: grid; gap: 12px; margin-bottom: 22px; }
+  .search { position: relative; }
+  .search svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+  .search input { padding-left: 42px; font-size: 17px; min-height: 50px; }
+  .row-label { font-size: 14px; font-weight: 650; color: var(--muted); margin-bottom: 6px; }
+
+  .day { margin-top: 26px; }
+  .day h2 { font-size: 15px; font-weight: 700; color: var(--muted); margin: 0 0 8px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); display: flex; justify-content: space-between; gap: 10px; }
+  .day h2 span { font-weight: 600; }
+  .it { display: flex; align-items: center; gap: 14px; padding: 14px 6px 14px 0; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; min-height: 64px; }
+  .it:hover .tt { color: var(--primary); text-decoration: underline; text-underline-offset: 3px; }
+  .it .tt { font-weight: 700; font-size: 18px; line-height: 1.25; overflow-wrap: anywhere; }
+  .it .ls { color: var(--muted); font-size: 15px; margin-top: 2px; }
+  .it .mid { flex: 1; min-width: 0; }
+  .it .go { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1.5px solid var(--line); color: var(--ink); }
+  .it:hover .go { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .it .tag { margin-right: 8px; }
+
+  .state { text-align: center; padding: 48px 16px; color: var(--muted); }
+  .state b { display: block; color: var(--ink); font-size: 19px; margin-bottom: 6px; }
+  .skel { height: 64px; border-bottom: 1px solid var(--line); background: linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent); background-size: 200% 100%; animation: sh 1.3s infinite; }
+  @keyframes sh { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+  .note { font-size: 14px; color: var(--muted); margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="top"><div class="top-in"><span class="brand"><i></i>Матеріали до уроків</span></div></div>
+<main class="wrap">
+  <h1>Посилання з уроків</h1>
+  <p class="lead">Презентації, інтерактиви й відео, до яких вчитель відкрив доступ. Оберіть свій клас або знайдіть урок за назвою.</p>
+
+  <div class="tools">
+    <div class="search">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input class="in" id="q" type="search" placeholder="Знайти за назвою або темою уроку" aria-label="Пошук за назвою або темою уроку" autocomplete="off">
+    </div>
+    <div id="cls-box" class="hidden"><div class="row-label">Клас</div><div class="chips" id="cls"></div></div>
+    <div id="typ-box" class="hidden"><div class="row-label">Що шукаєте</div><div class="chips" id="typ"></div></div>
+  </div>
+
+  <div id="list" aria-live="polite"></div>
+  <div class="note hidden" id="offline">Немає зв'язку із сервером. Показано збережений раніше список.</div>
+</main>
+<div id="toast" class="hidden"></div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const cmp = (a, b) => a.localeCompare(b, 'uk', { numeric: true });
+  const KEY = 'links_cache_v1';
+  const TYPES = [['', 'Усе'], ['canva', 'Презентації'], ['page', 'Інтерактиви'], ['video', 'Відео'], ['other', 'Документи й інше']];
+  const TAG = { canva: ['canva', 'Презентація'], page: ['page', 'Інтерактив'], video: ['video', 'Відео'], google: ['google', 'Google'], link: ['', 'Посилання'] };
+  const typeGroup = t => t === 'canva' ? 'canva' : t === 'page' ? 'page' : t === 'video' ? 'video' : 'other';
+  let ITEMS = [], F = { cls: '', typ: '', q: '' };
+  try { F.cls = localStorage.getItem('links_class') || ''; } catch (e) {}
+
+  const api = (window.SCRIPT_FROM_STORAGE && window.SCRIPT_API_ID)
+    ? '&api=' + encodeURIComponent((String(window.SCRIPT_API_ID).match(/\/s\/([\w-]+)\/exec/) || [0, window.SCRIPT_API_ID])[1]) : '';
+  const safeUrl = u => /^https?:\/\//i.test(u) ? u : '';
+  const href = i => i.type === 'page' ? 'm.html?id=' + encodeURIComponent(i.id) + api : safeUrl(i.url);
+  const day = i => /^\d{4}-\d{2}-\d{2}$/.test(i.date) ? i.date : String(i.updated || '').slice(0, 10);
+  function dayLabel(iso) {
+    if (!iso) return 'Без дати';
+    const d = new Date(iso + 'T12:00:00'); if (isNaN(d)) return iso;
+    const opt = { weekday: 'long', day: 'numeric', month: 'long' }; if (d.getFullYear() !== new Date().getFullYear()) opt.year = 'numeric';
+    const s = d.toLocaleDateString('uk-UA', opt); return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  function chips(box, list, cur, on) {
+    box.innerHTML = list.map(([v, l]) => '<button type="button" class="chip" data-v="' + esc(v) + '" aria-pressed="' + (v === cur) + '">' + esc(l) + '</button>').join('');
+    box.onclick = e => { const b = e.target.closest('.chip'); if (b) on(b.dataset.v); };
+  }
+  function draw() {
+    const folders = Array.from(new Set(ITEMS.map(i => i.folder).filter(Boolean))).sort(cmp);
+    if (F.cls && !folders.includes(F.cls)) F.cls = '';
+    $('cls-box').classList.toggle('hidden', folders.length < 2);
+    chips($('cls'), [['', 'Усі класи']].concat(folders.map(f => [f, f])), F.cls, v => { F.cls = v; try { localStorage.setItem('links_class', v); } catch (e) {} draw(); });
+    const present = new Set(ITEMS.map(i => typeGroup(i.type)));
+    const tl = TYPES.filter(t => !t[0] || present.has(t[0]));
+    if (F.typ && !present.has(F.typ)) F.typ = '';
+    $('typ-box').classList.toggle('hidden', tl.length < 3);
+    chips($('typ'), tl, F.typ, v => { F.typ = v; draw(); });
+
+    const q = F.q.trim().toLowerCase();
+    const rows = ITEMS.filter(i => (!F.cls || i.folder === F.cls) && (!F.typ || typeGroup(i.type) === F.typ) && (!q || (i.title + ' ' + i.lesson + ' ' + i.folder).toLowerCase().includes(q)) && href(i))
+      .sort((a, b) => day(b).localeCompare(day(a)) || cmp(a.title, b.title));
+    if (!rows.length) {
+      $('list').innerHTML = ITEMS.length
+        ? '<div class="state"><b>Нічого не знайдено</b>Спробуйте інше слово або оберіть «Усі класи».</div>'
+        : '<div class="state"><b>Поки що тут порожньо</b>Вчитель додасть сюди посилання після уроків.</div>';
+      return;
+    }
+    const groups = []; rows.forEach(i => { const d = day(i), g = groups[groups.length - 1]; if (g && g.d === d) g.items.push(i); else groups.push({ d, items: [i] }); });
+    $('list').innerHTML = groups.map(g => '<section class="day"><h2>' + esc(dayLabel(g.d)) + '</h2>' + g.items.map(i => {
+      const t = TAG[i.type] || TAG.link, ext = i.type !== 'page';
+      return '<a class="it" href="' + esc(href(i)) + '"' + (ext ? ' target="_blank" rel="noopener noreferrer"' : '') + '><div class="mid"><div class="tt">' + esc(i.title) + '</div>' +
+        '<div class="ls"><span class="tag ' + t[0] + '">' + t[1] + '</span>' + esc([!F.cls && i.folder, i.lesson].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<span class="go" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span></a>';
+    }).join('') + '</section>').join('');
+  }
+  $('q').addEventListener('input', e => { F.q = e.target.value; draw(); });
+
+  async function load() {
+    $('list').innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+    if (!window.SCRIPT_URL) {
+      $('list').innerHTML = '<div class="state"><b>Це посилання неповне</b>Відкрийте сторінку за тим посиланням або QR-кодом, які дав вчитель.</div>'; return;
+    }
+    try {
+      const r = await fetch(window.SCRIPT_URL + '?links=1&r=' + Date.now()), j = await r.json();
+      if (!j.ok) throw new Error(j.error || 'bad');
+      ITEMS = j.items || []; try { localStorage.setItem(KEY, JSON.stringify(ITEMS)); } catch (e) {}
+      draw();
+    } catch (e) {
+      let c = null; try { c = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e2) {}
+      if (c && c.length) { ITEMS = c; $('offline').classList.remove('hidden'); draw(); }
+      else $('list').innerHTML = '<div class="state"><b>Не вдалося завантажити список</b>Перевірте інтернет і <a href="" onclick="location.reload();return false">спробуйте ще раз</a>. Якщо не допомагає, скажіть вчителю: можливо, сторінка ще не підключена до оновленого скрипта.</div>';
+    }
+  }
+  load();
+})();
+</script>
+</body>
+</html>

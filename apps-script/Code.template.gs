@@ -304,6 +304,7 @@ function teacherAction(pin, kind) {
 // Статус для учнів (JSON) або сторінка вчителя (?panel=1)
 function doGet(e) {
   var q = (e && e.parameter) || {};
+  if (q.links) return jsonOut_(lnkPublic_());              // Links.gs: список для сторінки учнів (лише позначені «Видно учням»)
   if (q.mat) return jsonOut_(matGet_(q.mat));              // власна HTML-сторінка (Матеріали)
   if (q.live_info) return jsonOut_(liveInfo_(q.live_info));      // живий урок: список класу
   if (q.live_vote) return jsonOut_(liveVoteStudent_(q));
@@ -1233,6 +1234,9 @@ function teacherApi_(p) {
       case "t_mat_save": return jsonOut_(matSave_(p));
       case "t_mat_meta": return jsonOut_(matMeta_(p));
       case "t_mat_del": return jsonOut_(matDel_(p));
+      case "t_lnk_list": return jsonOut_(lnkList_());                // Links.gs: усі матеріали з видимістю
+      case "t_lnk_link_save": return jsonOut_(lnkLinkSave_(p));      // Links.gs: нове зовнішнє посилання
+      case "t_lnk_update": return jsonOut_(lnkUpdate_(p));           // Links.gs: назва, клас, урок, видимість
       case "t_roster": return jsonOut_({ groups: rosterMap_() });
       case "t_stu_get": return jsonOut_(stuGet_());
       case "t_jview": return jsonOut_(jviewGet_(p));

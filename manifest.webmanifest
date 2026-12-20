@@ -2,11 +2,11 @@
   "name": "BoikoTools",
   "short_name": "BoikoTools",
   "description": "Кабінет вчителя: самостійні роботи, журнал, розсадка, відпрацювання",
-  "start_url": "./editor.html",
+  "start_url": "./home.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f3f1ea",
-  "theme_color": "#1f7a5a",
+  "background_color": "#edf1f1",
+  "theme_color": "#12202a",
   "lang": "uk",
   "icons": [
     {
@@ -31,6 +31,14 @@
   "id": "./editor.html",
   "orientation": "any",
   "shortcuts": [
+    {
+      "name": "Самостійні роботи",
+      "url": "./editor.html"
+    },
+    {
+      "name": "Матеріали",
+      "url": "./materials.html"
+    },
     {
       "name": "Розсадка й відвідуваність",
       "url": "./seating.html"

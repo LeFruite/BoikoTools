@@ -1,0 +1,72 @@
+/* Спільна основа дизайну: головна, матеріали, сторінка для учнів.
+   Кольори й шрифт взято з кабінету вчителя, щоб увесь сайт виглядав як одне ціле. */
+:root {
+  --bg: #edf1f1; --surface: #fff; --ink: #12202a; --muted: #5b6a74; --line: #d2dadd; --line-soft: #e5eaec;
+  --primary: #1b4fd8; --primary-dark: #153cab; --primary-soft: #e6edfc;
+  --mark: #f2a900; --mark-soft: #fff1c7;
+  --ok: #15803d; --ok-soft: #e1f3e8; --warn: #b42318; --warn-soft: #fdeceb;
+  --r: 12px;
+  --focus: 0 0 0 3px rgba(27,79,216,.35);
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Onest, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+.hidden { display: none !important; }
+.muted { color: var(--muted); }
+a { color: var(--primary); }
+:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 8px; }
+
+/* верхня смуга */
+.top { position: sticky; top: 0; z-index: 20; background: var(--ink); color: #fff; }
+.top-in { max-width: 1120px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 56px; }
+.brand { font-weight: 800; font-size: 17px; letter-spacing: -.01em; margin-right: auto; white-space: nowrap; display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; }
+.brand i { width: 14px; height: 14px; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 3px rgba(242,169,0,.3); display: inline-block; }
+.top .crumb { color: #aebbc3; font-size: 14px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 20px 16px 110px; }
+
+/* кнопки: мінімум 44 px по висоті для iPad */
+.btn { border: 0; border-radius: 9px; padding: 10px 16px; min-height: 44px; font-weight: 650; cursor: pointer; background: var(--primary); color: #fff; line-height: 1.2; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn:hover:not(:disabled) { background: var(--primary-dark); }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--primary); border: 1.5px solid var(--line); }
+.btn.ghost:hover:not(:disabled) { background: var(--primary-soft); border-color: var(--primary); }
+.top .btn.ghost { color: #fff; border-color: rgba(255,255,255,.3); }
+.top .btn.ghost:hover:not(:disabled) { background: rgba(255,255,255,.12); border-color: #fff; }
+.btn.danger { background: var(--warn); } .btn.danger:hover:not(:disabled) { background: #8f1c12; }
+.btn.ghost.danger { background: transparent; color: var(--warn); } .btn.ghost.danger:hover:not(:disabled) { background: var(--warn-soft); border-color: var(--warn); }
+.btn.sm { padding: 6px 12px; min-height: 38px; font-size: 14px; }
+
+/* поля */
+label.f { display: block; font-size: 14px; font-weight: 650; color: var(--muted); margin: 0 0 4px; }
+.in { width: 100%; padding: 10px 12px; min-height: 44px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; }
+.in:focus { outline: none; border-color: var(--primary); box-shadow: var(--focus); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; }
+.err { color: var(--warn); font-weight: 600; }
+
+/* фільтри-чіпи */
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip { border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 7px 15px; min-height: 40px; font-weight: 650; font-size: 15px; cursor: pointer; }
+.chip:hover { border-color: var(--primary); }
+.chip[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+
+/* мітка типу посилання */
+.tag { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 2px 9px; border-radius: 6px; background: #e8ecee; color: #33424b; white-space: nowrap; }
+.tag.canva { background: #e6f7f5; color: #0b6b63; }
+.tag.google { background: #e6edfc; color: #1a47b8; }
+.tag.video { background: #fdeceb; color: #9b2218; }
+.tag.page { background: var(--mark-soft); color: #7a5300; }
+
+/* перемикач */
+.sw { position: relative; display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 650; min-height: 44px; user-select: none; }
+.sw input { position: absolute; opacity: 0; width: 100%; height: 100%; left: 0; top: 0; margin: 0; cursor: pointer; }
+.sw .tr { width: 46px; height: 28px; border-radius: 999px; background: #b9c4c9; position: relative; flex: none; transition: background .15s; }
+.sw .tr::after { content: ""; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s; }
+.sw input:checked + .tr { background: var(--ok); }
+.sw input:checked + .tr::after { transform: translateX(18px); }
+.sw input:focus-visible + .tr { box-shadow: var(--focus); }
+
+#toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 11px 18px; border-radius: 10px; z-index: 60; max-width: 90vw; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+#toast.bad { background: var(--warn); }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

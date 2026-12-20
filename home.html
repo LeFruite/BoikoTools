@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Головна · BoikoTools</title>
+<script src="config.js"></script>
+<script src="qr-lite.js"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#12202a">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BoikoTools">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css">
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
+<style>
+  .top .date { color: #aebbc3; font-size: 14px; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  @media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+  h2 { font-size: 19px; letter-spacing: -.01em; margin: 0 0 12px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  h2 a, h2 button.lnk { font-size: 14px; font-weight: 650; background: none; border: 0; cursor: pointer; padding: 6px 0; text-decoration: none; color: var(--primary); }
+  section { margin-bottom: 22px; }
+
+  /* головне: день за дзвінками */
+  .now { background: var(--ink); color: #fff; border-radius: 16px; padding: 22px 22px 18px; }
+  .now .state { font-size: 15px; color: #aebbc3; font-weight: 600; }
+  .now .big { font-size: clamp(40px, 9vw, 68px); line-height: 1; font-weight: 800; letter-spacing: -.035em; font-variant-numeric: tabular-nums; margin: 6px 0 4px; }
+  .now .big small { font-size: .38em; font-weight: 650; letter-spacing: 0; color: #aebbc3; margin-left: 8px; }
+  .now .sub { color: #d6dee3; }
+  .now.soon .big { color: var(--mark); }
+  .strip { display: flex; gap: 4px; margin-top: 18px; }
+  .strip .ls { flex: 1; min-width: 0; position: relative; border-radius: 8px; background: rgba(255,255,255,.1); padding: 8px 6px 7px; text-align: center; font-variant-numeric: tabular-nums; overflow: hidden; }
+  .strip .ls b { display: block; font-size: 17px; line-height: 1.1; }
+  .strip .ls span { font-size: 12px; color: #aebbc3; }
+  .strip .ls.past { opacity: .45; }
+  .strip .ls.cur { background: var(--mark); color: var(--ink); }
+  .strip .ls.cur span { color: #4a3600; }
+  .strip .ls.cur::after { content: ""; position: absolute; left: 0; bottom: 0; height: 4px; width: var(--p, 0%); background: var(--ink); }
+  .noschedule { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .noschedule p { margin: 0; flex: 1; min-width: 220px; color: #d6dee3; }
+  .now .edit { background: none; border: 0; color: #aebbc3; font-weight: 600; font-size: 14px; cursor: pointer; padding: 10px 0 0; text-decoration: underline; text-underline-offset: 3px; }
+
+  /* план на сьогодні */
+  .plan { list-style: none; margin: 0; padding: 0; }
+  .plan li { display: flex; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line-soft); }
+  .plan li:last-child { border-bottom: 0; }
+  .plan .k { flex: none; min-width: 52px; font-weight: 800; }
+  .plan .t { overflow-wrap: anywhere; }
+
+  /* перелік розділів */
+  .nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 18px; }
+  @media (max-width: 560px) { .nav { grid-template-columns: minmax(0, 1fr); } }
+  .grp { margin-bottom: 8px; }
+  .grp h3 { margin: 0; font-size: 15px; color: var(--muted); font-weight: 700; padding: 8px 0; border-bottom: 2px solid var(--ink); }
+  .lk { display: flex; gap: 12px; align-items: center; padding: 11px 4px; min-height: 60px; border-bottom: 1px solid var(--line); color: inherit; text-decoration: none; }
+  .lk:hover { background: rgba(255,255,255,.7); }
+  .lk:hover b { color: var(--primary); }
+  .lk svg { flex: none; width: 26px; height: 26px; color: var(--primary); }
+  .lk b { display: block; font-size: 16px; line-height: 1.2; }
+  .lk small { color: var(--muted); font-size: 13.5px; line-height: 1.3; display: block; }
+
+  /* правий стовпчик */
+  .rec { list-style: none; margin: 0; padding: 0; }
+  .rec li { display: flex; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
+  .rec li:last-child { border-bottom: 0; }
+  .rec .mid { flex: 1; min-width: 0; }
+  .rec .tt { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; color: inherit; text-decoration: none; }
+  .rec .tt:hover { color: var(--primary); }
+  .rec .m { font-size: 13px; color: var(--muted); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .rec .eye { flex: none; font-size: 12.5px; font-weight: 700; padding: 2px 8px; border-radius: 6px; }
+  .rec .eye.on { background: var(--ok-soft); color: var(--ok); } .rec .eye.off { background: var(--mark-soft); color: #7a5300; }
+  .share { background: var(--primary-soft); border-color: #c5d5f7; }
+  .share p { margin: 0 0 12px; color: #2c3b57; font-size: 15px; }
+  .share .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .qrwrap { margin-top: 12px; }
+  .qrwrap .qr { background: #fff; padding: 8px; border-radius: 10px; display: inline-block; }
+  .pinbox { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pinbox .in { flex: 1; min-width: 140px; }
+  .quiet { color: var(--muted); margin: 0 0 10px; font-size: 15px; }
+
+  .ov { position: fixed; inset: 0; background: rgba(18,32,42,.55); z-index: 50; display: grid; place-items: center; padding: 16px; }
+  .dlg { background: #fff; border-radius: 14px; padding: 20px; width: 100%; max-width: 440px; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+  .dlg textarea { min-height: 190px; font-variant-numeric: tabular-nums; }
+  .dlg .foot { display: flex; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+</style>
+</head>
+<body>
+<div class="top"><div class="top-in">
+  <span class="brand"><i></i>BoikoTools</span><span class="date" id="today"></span>
+  <a class="btn ghost" href="editor.html">Самостійні роботи</a>
+</div></div>
+
+<main class="wrap">
+  <div class="layout">
+    <div>
+      <section aria-label="Урок зараз"><div class="now" id="now"></div></section>
+
+      <section>
+        <h2>Сьогодні за планом <a href="plan.html">Відкрити план</a></h2>
+        <div class="panel" id="plan"></div>
+      </section>
+
+      <section>
+        <h2>Усі розділи</h2>
+        <div class="nav" id="nav"></div>
+      </section>
+    </div>
+
+    <aside>
+      <section>
+        <h2>Останні матеріали <a href="materials.html">Усі матеріали</a></h2>
+        <div class="panel" id="rec"></div>
+      </section>
+      <section>
+        <div class="panel share">
+          <h2 style="margin-bottom:6px">Сторінка для учнів</h2>
+          <p>Тут учні знаходять посилання з ваших уроків. Надішліть їм це посилання або покажіть QR-код.</p>
+          <div class="row"><button class="btn" id="cp">Скопіювати посилання</button><a class="btn ghost" id="op" href="links.html" target="_blank" rel="noopener">Відкрити</a><button class="btn ghost" id="qrb">QR-код</button></div>
+          <div class="qrwrap" id="qr"></div>
+        </div>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<div id="ov" class="ov hidden"><div class="dlg" role="dialog" aria-modal="true">
+  <h2 style="margin-bottom:6px">Розклад дзвінків</h2>
+  <p class="quiet">Кожен урок з нового рядка: початок і кінець, наприклад 08:30-09:15. Розклад однаковий для всіх днів і зберігається в цьому браузері. Він також показується в «Розсадці».</p>
+  <textarea class="in" id="schtxt" placeholder="08:30-09:15&#10;09:25-10:10&#10;10:30-11:15"></textarea>
+  <div class="err" id="scherr" style="margin-top:6px"></div>
+  <div class="foot"><button class="btn ghost" id="sx">Скасувати</button><button class="btn" id="ss">Зберегти</button></div>
+</div></div>
+<div id="toast" class="hidden"></div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const pad = n => String(n).padStart(2, '0');
+  const isoOf = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  function toast(m, bad) { const t = $('toast'); t.textContent = m; t.className = bad ? 'bad' : ''; clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), bad ? 6000 : 2400); }
+
+  /* ---------- розділи сайту ---------- */
+  const I = {
+    test: '<path d="M8 3h8l3 3v15H5V3h3Zm0 0v4h8"/><path d="m9 14 2 2 4-4"/>',
+    seat: '<rect x="3" y="4" width="7" height="6" rx="1.5"/><rect x="14" y="4" width="7" height="6" rx="1.5"/><rect x="3" y="14" width="7" height="6" rx="1.5"/><rect x="14" y="14" width="7" height="6" rx="1.5"/>',
+    live: '<circle cx="12" cy="12" r="2.2"/><path d="M7.5 7.5a6.4 6.4 0 0 0 0 9M16.5 7.5a6.4 6.4 0 0 1 0 9M4.6 4.6a10.5 10.5 0 0 0 0 14.8M19.4 4.6a10.5 10.5 0 0 1 0 14.8"/>',
+    book: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3V4Z"/><path d="M5 17a3 3 0 0 1 3-3h11M9 8h6"/>',
+    redo: '<path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/><path d="M12 8v4l3 2"/>',
+    cal: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+    users: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0M16 5.2a3.2 3.2 0 0 1 0 5.6M17 14.3A6 6 0 0 1 21 20"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    help: '<circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 17h.01"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9c.6.5 1.3.9 2 1.2L10 21h4l.6-2.6c.7-.3 1.4-.7 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/>'
+  };
+  const GROUPS = [
+    ['На уроці', [
+      ['test', 'Самостійні роботи', 'Створити, видати класу, дивитися результати', 'editor.html'],
+      ['seat', 'Розсадка й відвідуваність', 'Хто де сидить, хто відсутній', 'seating.html'],
+      ['live', 'Живий урок', 'Інтерактив на планшетах учнів', 'live-teacher.html']]],
+    ['Облік', [
+      ['book', 'Журнал і оцінки', '12-бальна шкала, оцінки за роботи', 'journal.html'],
+      ['redo', 'Відпрацювання', 'Хто що має здати', 'makeup.html'],
+      ['cal', 'План занять', 'Дати й теми уроків за класами', 'plan.html'],
+      ['users', 'Списки груп', 'Класи, групи, учні', 'students.html']]],
+    ['Для учнів і довідка', [
+      ['link', 'Матеріали', 'Посилання, презентації Canva, свої сторінки', 'materials.html'],
+      ['help', 'Довідка', 'Як усе працює', 'docs.html'],
+      ['gear', 'Налаштування', 'Пін-код, підключення до таблиці', 'start.html#settings']]]
+  ];
+  $('nav').innerHTML = GROUPS.map(g => '<div class="grp"><h3>' + g[0] + '</h3>' + g[1].map(l =>
+    '<a class="lk" href="' + l[3] + '"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + I[l[0]] + '</svg><span><b>' + l[1] + '</b><small>' + l[2] + '</small></span></a>').join('') + '</div>').join('');
+
+  /* ---------- дзвінки ---------- */
+  const K = 'bell_schedule';
+  const load = () => { try { return JSON.parse(localStorage.getItem(K) || '[]'); } catch (e) { return []; } };
+  const hm = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+  const fmt = s => { s = Math.max(0, s); const h = Math.floor(s / 3600); return (h ? h + ':' + pad(Math.floor(s % 3600 / 60)) : Math.floor(s / 60)) + ':' + pad(s % 60); };
+  function parseSched(t) {
+    const out = [];
+    for (const ln of String(t).split('\n')) {
+      const l = ln.trim(); if (!l) continue;
+      const m = l.match(/^(\d{1,2})[:.](\d{2})\s*[-–—]\s*(\d{1,2})[:.](\d{2})$/);
+      if (!m) return { err: 'Не розумію рядок «' + l + '». Напишіть так: 08:30-09:15' };
+      const a = +m[1] * 60 + +m[2], b = +m[3] * 60 + +m[4];
+      if (a >= b) return { err: 'У рядку «' + l + '» урок закінчується раніше, ніж починається' };
+      if (out.length && a < out[out.length - 1][1]) return { err: 'Уроки мають іти по порядку: «' + l + '» починається до кінця попереднього' };
+      out.push([a, b]);
+    }
+    return out.length ? { out } : { err: 'Додайте хоча б один урок' };
+  }
+  let sig = '';
+  function tick() {
+    const S = load(), box = $('now'), d = new Date(), sec = d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds(), wd = d.getDay();
+    if (!S.length) {
+      if (sig === 'none') return; sig = 'none'; box.className = 'now';
+      box.innerHTML = '<div class="state">Розклад дзвінків</div><div class="noschedule"><p>Додайте час уроків, і тут завжди буде видно, який урок іде й скільки залишилось до дзвінка.</p><button class="btn" id="addsch" style="background:var(--mark);color:var(--ink)">Додати розклад</button></div>';
+      return;
+    }
+    let state, big, sub = '', soon = false, cur = -1;
+    if (wd === 0 || wd === 6) { state = 'Сьогодні вихідний'; big = hm(d.getHours() * 60 + d.getMinutes()); }
+    else {
+      const i = S.findIndex(x => sec >= x[0] * 60 && sec < x[1] * 60);
+      if (i >= 0) { cur = i; const left = S[i][1] * 60 - sec; state = (i + 1) + ' урок іде'; big = fmt(left) + '<small>до дзвінка</small>'; sub = hm(S[i][0]) + '–' + hm(S[i][1]); soon = left <= 300; }
+      else {
+        const n = S.findIndex(x => sec < x[0] * 60);
+        if (n < 0) { state = 'Уроки на сьогодні закінчились'; big = hm(d.getHours() * 60 + d.getMinutes()); }
+        else { state = 'Перерва'; big = fmt(S[n][0] * 60 - sec) + '<small>до ' + (n + 1) + ' уроку</small>'; sub = (n + 1) + ' урок починається о ' + hm(S[n][0]); soon = S[n][0] * 60 - sec <= 120; }
+      }
+    }
+    const key = JSON.stringify(S) + '|' + state + '|' + cur;
+    if (key !== sig) {   // кнопки перемальовуємо лише при зміні стану, а не щосекунди
+      sig = key; box.innerHTML = '<div class="state">' + esc(state) + '</div><div class="big"></div><div class="sub"></div>' +
+        '<div class="strip">' + S.map((x, i) => {
+          const past = wd > 0 && wd < 6 && (i < cur || (cur < 0 && sec >= x[1] * 60));
+          return '<div class="ls' + (i === cur ? ' cur' : past ? ' past' : '') + '"><b>' + (i + 1) + '</b><span>' + hm(x[0]) + '</span></div>';
+        }).join('') + '</div><button class="edit" id="editsch">Змінити розклад</button>';
+    }
+    box.className = 'now' + (soon ? ' soon' : '');
+    box.querySelector('.big').innerHTML = big; box.querySelector('.sub').innerHTML = sub + '&nbsp;';
+    const c = box.querySelector('.ls.cur'); if (c) c.style.setProperty('--p', Math.round((sec - S[cur][0] * 60) / ((S[cur][1] - S[cur][0]) * 60) * 100) + '%');
+  }
+  $('now').addEventListener('click', e => { if (e.target.closest('#addsch,#editsch')) openSch(); });
+  function openSch() { $('schtxt').value = load().map(x => hm(x[0]) + '-' + hm(x[1])).join('\n'); $('scherr').textContent = ''; $('ov').classList.remove('hidden'); $('schtxt').focus(); }
+  const closeSch = () => $('ov').classList.add('hidden');
+  $('sx').onclick = closeSch; $('ov').addEventListener('mousedown', e => { if (e.target === $('ov')) closeSch(); }); document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSch(); });
+  $('ss').onclick = () => { const r = parseSched($('schtxt').value); if (r.err) { $('scherr').textContent = r.err; return; } try { localStorage.setItem(K, JSON.stringify(r.out)); } catch (e) {} closeSch(); tick(); toast('Розклад збережено'); };
+  tick(); setInterval(tick, 1000);
+  { const d = new Date(), s = d.toLocaleDateString('uk-UA', { weekday: 'long', day: 'numeric', month: 'long' }); $('today').textContent = s.charAt(0).toUpperCase() + s.slice(1); }
+
+  /* ---------- дані з сервера (потрібен пін-код) ---------- */
+  let PIN = ''; try { PIN = sessionStorage.getItem('pin') || ''; } catch (e) {}
+  async function api(action) {
+    if (!window.SCRIPT_URL) throw new Error('nourl');
+    const r = await fetch(window.SCRIPT_URL, { method: 'POST', body: new URLSearchParams({ action, pin: PIN }) }), j = await r.json();
+    if (j.error === 'pin') { PIN = ''; try { sessionStorage.removeItem('pin'); } catch (e) {} throw new Error('pin'); }
+    if (j.error) throw new Error(j.error);
+    return j;
+  }
+  const apiq = () => window.SCRIPT_FROM_STORAGE && window.SCRIPT_API_ID ? '&api=' + encodeURIComponent((String(window.SCRIPT_API_ID).match(/\/s\/([\w-]+)\/exec/) || [0, window.SCRIPT_API_ID])[1]) : '';
+  const pageLink = id => new URL('m.html?id=' + id + apiq(), location.href).href;
+  const TAG = { canva: ['canva', 'Canva'], page: ['page', 'Сторінка'], video: ['video', 'Відео'], google: ['google', 'Google'], link: ['', 'Посилання'] };
+  const cmp = (a, b) => a.localeCompare(b, 'uk', { numeric: true });
+
+  function needLogin(box, what) {
+    box.innerHTML = '<p class="quiet">Щоб побачити ' + what + ', введіть пін-код.</p><div class="pinbox"><input class="in" type="password" placeholder="Пін-код" aria-label="Пін-код" autocomplete="current-password"><button class="btn">Увійти</button></div><div class="err" style="margin-top:6px"></div>';
+    const inp = box.querySelector('input'), go = async () => {
+      PIN = inp.value; try { await api('t_auth'); try { sessionStorage.setItem('pin', PIN); } catch (e) {} fill(); } catch (e) { box.querySelector('.err').textContent = e.message === 'pin' ? 'Невірний пін-код' : 'Не вдалося підключитися до сервера'; }
+    };
+    box.querySelector('button').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
+  }
+  async function fill() {
+    if (!window.SCRIPT_URL) { $('plan').innerHTML = $('rec').innerHTML = '<p class="quiet">Сайт ще не підключено до Google Таблиці. <a href="start.html">Підключити</a></p>'; return; }
+    if (!PIN) { needLogin($('plan'), 'теми на сьогодні'); needLogin($('rec'), 'останні матеріали'); return; }
+    api('t_plan_get').then(j => {
+      const today = isoOf(new Date()), rows = [];
+      Object.keys(j.plans || {}).sort(cmp).forEach(k => (j.plans[k] || []).forEach(r => { if (r.d === today) rows.push([k, r.t]); }));
+      $('plan').innerHTML = rows.length ? '<ul class="plan">' + rows.map(r => '<li><span class="k">' + esc(r[0]) + '</span><span class="t">' + esc(r[1]) + '</span></li>').join('') + '</ul>'
+        : '<p class="quiet" style="margin:0">На сьогодні тем немає. Завантажте план занять, і тут з\'являться теми уроків за класами.</p>';
+    }).catch(e => { if (e.message === 'pin') needLogin($('plan'), 'теми на сьогодні'); else $('plan').innerHTML = '<p class="quiet" style="margin:0">Не вдалося завантажити план.</p>'; });
+    api('t_lnk_list').then(j => {
+      const items = (j.items || []).slice().sort((a, b) => String(b.updated).localeCompare(String(a.updated))).slice(0, 6);
+      $('rec').innerHTML = items.length ? '<ul class="rec">' + items.map(i => {
+        const t = TAG[i.type] || TAG.link, u = i.type === 'page' ? pageLink(i.id) : i.url;
+        return '<li><div class="mid"><a class="tt" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + esc(i.title) + '</a><div class="m"><span class="tag ' + t[0] + '">' + t[1] + '</span>' + esc(i.folder) + '</div></div><span class="eye ' + (i.visible ? 'on' : 'off') + '">' + (i.visible ? 'Видно учням' : 'Приховано') + '</span></li>';
+      }).join('') + '</ul>' : '<p class="quiet" style="margin:0">Матеріалів ще немає. <a href="materials.html">Додайте перше посилання</a>, наприклад презентацію з Canva.</p>';
+    }).catch(e => { if (e.message === 'pin') needLogin($('rec'), 'останні матеріали'); else $('rec').innerHTML = '<p class="quiet" style="margin:0">' + (e.message === 'unknown_action' ? 'Скрипт на сервері ще не оновлено: додайте файл Links.gs до Apps Script.' : 'Не вдалося завантажити матеріали.') + '</p>'; });
+  }
+  fill();
+
+  /* ---------- посилання для учнів ---------- */
+  const studUrl = () => new URL('links.html' + (apiq() ? '?' + apiq().slice(1) : ''), location.href).href;
+  $('op').href = studUrl();
+  $('cp').onclick = async () => { const u = studUrl(); try { await navigator.clipboard.writeText(u); } catch (er) { const t = document.createElement('textarea'); t.value = u; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); } toast('Посилання для учнів скопійовано'); };
+  $('qrb').onclick = () => { const b = $('qr'); if (b.innerHTML) { b.innerHTML = ''; return; } try { b.innerHTML = '<div class="qr">' + QRLite.svg(studUrl(), 200) + '</div>'; } catch (e) { b.textContent = 'QR-код створити не вдалося'; } };
+})();
+</script>
+</body>
+</html>
