@@ -79,6 +79,12 @@
   .qrwrap .qr { background: #fff; padding: 8px; border-radius: 10px; display: inline-block; }
   .pinbox { display: flex; gap: 8px; flex-wrap: wrap; }
   .pinbox .in { flex: 1; min-width: 140px; }
+  .mkn { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
+  .mkn b { font-size: 30px; line-height: 1; letter-spacing: -.02em; }
+  .alert { background: var(--warn-soft); border: 1px solid #f0b3aa; color: #7a1a10; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; font-size: 15px; }
+  .mkl { list-style: none; margin: 0; padding: 0; }
+  .mkl li { display: flex; gap: 12px; justify-content: space-between; padding: 9px 0; border-top: 1px solid var(--line-soft); }
+  .mkl .d { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; } .mkl .d.late { color: var(--warn); font-weight: 700; }
   .quiet { color: var(--muted); margin: 0 0 10px; font-size: 15px; }
 
   .ov { position: fixed; inset: 0; background: rgba(18,32,42,.55); z-index: 50; display: grid; place-items: center; padding: 16px; }
@@ -101,6 +107,11 @@
       <section>
         <h2>Сьогодні за планом <a href="plan.html">Відкрити план</a></h2>
         <div class="panel" id="plan"></div>
+      </section>
+
+      <section>
+        <h2>Відпрацювання <a href="makeup.html">Відкрити</a></h2>
+        <div class="panel" id="mk"></div>
       </section>
 
       <section>
@@ -253,14 +264,23 @@
     box.querySelector('button').onclick = go; inp.onkeydown = e => { if (e.key === 'Enter') go(); };
   }
   async function fill() {
-    if (!window.SCRIPT_URL) { $('plan').innerHTML = $('rec').innerHTML = '<p class="quiet">Сайт ще не підключено до Google Таблиці. <a href="start.html">Підключити</a></p>'; return; }
-    if (!PIN) { needLogin($('plan'), 'теми на сьогодні'); needLogin($('rec'), 'останні матеріали'); return; }
+    if (!window.SCRIPT_URL) { $('plan').innerHTML = $('mk').innerHTML = $('rec').innerHTML = '<p class="quiet">Сайт ще не підключено до Google Таблиці. <a href="start.html">Підключити</a></p>'; return; }
+    if (!PIN) { needLogin($('plan'), 'теми на сьогодні'); needLogin($('mk'), 'відпрацювання'); needLogin($('rec'), 'останні матеріали'); return; }
     api('t_plan_get').then(j => {
       const today = isoOf(new Date()), rows = [];
       Object.keys(j.plans || {}).sort(cmp).forEach(k => (j.plans[k] || []).forEach(r => { if (r.d === today) rows.push([k, r.t]); }));
       $('plan').innerHTML = rows.length ? '<ul class="plan">' + rows.map(r => '<li><span class="k">' + esc(r[0]) + '</span><span class="t">' + esc(r[1]) + '</span></li>').join('') + '</ul>'
         : '<p class="quiet" style="margin:0">На сьогодні тем немає. Завантажте план занять, і тут з\'являться теми уроків за класами.</p>';
     }).catch(e => { if (e.message === 'pin') needLogin($('plan'), 'теми на сьогодні'); else $('plan').innerHTML = '<p class="quiet" style="margin:0">Не вдалося завантажити план.</p>'; });
+    api('t_mk_list').then(j => {
+      const act = (j.items || []).filter(m => m.status === 'pending'), nt = (j.items || []).filter(m => m.notice), today = j.today || isoOf(new Date());
+      const due = act.filter(m => m.due <= today), dm = d => String(d).slice(8, 10) + '.' + String(d).slice(5, 7);
+      let h = nt.length ? '<div class="alert"><b>Не здали вчасно, автоматично 2:</b> ' + nt.map(m => esc(m.name)).join(', ') + '</div>' : '';
+      if (!act.length) h += '<p class="quiet" style="margin:0">Усі відпрацювання здано. Нічого не очікується.</p>';
+      else h += '<div class="mkn"><b>' + act.length + '</b><span>очікується' + (due.length ? ', здати сьогодні або раніше: <b style="font-size:inherit">' + due.length + '</b>' : '') + '</span></div>' +
+        '<ul class="mkl">' + act.slice(0, 5).map(m => '<li><span>' + esc(m.name) + (m.group ? ' <span class="muted">' + esc(m.group) + '</span>' : '') + '</span><span class="d' + (m.due < today ? ' late' : '') + '">до ' + dm(m.due) + '</span></li>').join('') + '</ul>' + (act.length > 5 ? '<p class="quiet" style="margin:8px 0 0">І ще ' + (act.length - 5) + '. <a href="makeup.html">Усі відпрацювання</a></p>' : '');
+      $('mk').innerHTML = h;
+    }).catch(e => { if (e.message === 'pin') needLogin($('mk'), 'відпрацювання'); else $('mk').innerHTML = '<p class="quiet" style="margin:0">Не вдалося завантажити відпрацювання.</p>'; });
     api('t_lnk_list').then(j => {
       const items = (j.items || []).slice().sort((a, b) => String(b.updated).localeCompare(String(a.updated))).slice(0, 6);
       $('rec').innerHTML = items.length ? '<ul class="rec">' + items.map(i => {

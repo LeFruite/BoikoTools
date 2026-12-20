@@ -31,7 +31,10 @@ a { color: var(--primary); }
 .btn:disabled { opacity: .45; cursor: not-allowed; }
 .btn.ghost { background: transparent; color: var(--primary); border: 1.5px solid var(--line); }
 .btn.ghost:hover:not(:disabled) { background: var(--primary-soft); border-color: var(--primary); }
-.top .btn.ghost { color: #fff; border-color: rgba(255,255,255,.3); }
+.top .btn.ghost { background: transparent; color: #fff; border: 1.5px solid rgba(255,255,255,.3); }
+.top .clk { background: transparent; color: #fff; border-color: rgba(255,255,255,.3); }
+.top .clk.l { background: rgba(21,128,61,.35); color: #fff; border-color: #4ade80; } .top .clk.w { background: rgba(242,169,0,.25); color: #fff; border-color: var(--mark); } .top .clk.r { background: rgba(180,35,24,.5); color: #fff; border-color: #f87171; }
+.top-in .btn { min-height: 40px; padding: 7px 14px; }
 .top .btn.ghost:hover:not(:disabled) { background: rgba(255,255,255,.12); border-color: #fff; }
 .btn.danger { background: var(--warn); } .btn.danger:hover:not(:disabled) { background: #8f1c12; }
 .btn.ghost.danger { background: transparent; color: var(--warn); } .btn.ghost.danger:hover:not(:disabled) { background: var(--warn-soft); border-color: var(--warn); }

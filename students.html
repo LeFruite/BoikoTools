@@ -6,21 +6,21 @@
 <title>Списки груп</title>
 <script src="config.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#1f7a5a">
+<meta name="theme-color" content="#12202a">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Самостійні">
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css">
 <style>
-  :root { --bg:#f3f1ea; --card:#fff; --ink:#1d2a2e; --muted:#667378; --line:#dcd9ce; --accent:#1f7a5a; --accent-dark:#17614a; --accent-soft:#e3f2ec; --bad:#c0392b; --bad-soft:#fbe0dc; --amber:#b87503; --amber-soft:#fdefc9; }
+  :root { --bg:#edf1f1; --card:#fff; --ink:#12202a; --muted:#5b6a74; --line:#d2dadd; --accent:#1b4fd8; --accent-dark:#153cab; --accent-soft:#e6edfc; --primary:#1b4fd8; --bad:#b42318; --bad-soft:#fdeceb; --amber:#b87503; --amber-soft:#fff4d6; --blue:#1b4fd8; --mark:#f2a900; --ok:#15803d; --ok-soft:#e1f3e8; }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 Onest,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
   .hidden { display:none !important; }
-  .top { background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
-  .top-in { max-width:1100px; margin:0 auto; padding:10px 16px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-  .brand { font-weight:800; font-size:18px; flex:1; min-width:180px; }
   .wrap { max-width:1100px; margin:0 auto; padding:16px; }
   .panel { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
   .btn { border:1.5px solid var(--accent); background:var(--accent); color:#fff; border-radius:10px; padding:9px 16px; font:inherit; font-weight:700; cursor:pointer; text-decoration:none; display:inline-block; }
@@ -49,8 +49,7 @@
 </style>
 </head>
 <body>
-<div class="top"><div class="top-in"><div class="brand">Списки груп</div>
-  <a class="btn ghost" href="seating.html">Розсадка</a><a class="btn ghost" href="journal.html">Журнал оцінок</a><a class="btn ghost" href="editor.html">Кабінет вчителя</a></div></div>
+<div class="top"><div class="top-in"><a class="brand" href="home.html"><i></i>BoikoTools</a><span class="crumb">Списки груп</span><a class="btn ghost" href="home.html">← Головна</a></div></div>
 
 <div class="wrap">
   <div id="login" class="panel hidden" style="max-width:380px;margin:40px auto">

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#1f7a5a">
+<meta name="theme-color" content="#12202a">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
@@ -12,14 +12,14 @@
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 <title>Розсадка і відвідуваність</title>
 <script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css">
 <style>
-  :root { --bg:#f3f1ea; --card:#fff; --ink:#1d2a2e; --muted:#667378; --line:#dcd9ce; --accent:#1f7a5a; --accent-dark:#17614a; --accent-soft:#e3f2ec; --bad:#c0392b; --bad-soft:#fbe0dc; --amber:#b87503; --amber-soft:#fdefc9; }
+  :root { --bg:#edf1f1; --card:#fff; --ink:#12202a; --muted:#5b6a74; --line:#d2dadd; --accent:#1b4fd8; --accent-dark:#153cab; --accent-soft:#e6edfc; --primary:#1b4fd8; --bad:#b42318; --bad-soft:#fdeceb; --amber:#b87503; --amber-soft:#fff4d6; --blue:#1b4fd8; --mark:#f2a900; --ok:#15803d; --ok-soft:#e1f3e8; }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 Onest,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
   .hidden { display:none !important; }
-  .top { background:#fff; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
-  .top-in { max-width:1100px; margin:0 auto; padding:10px 16px; display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
-  .brand { font-weight:800; font-size:18px; flex:1; min-width:180px; }
   .wrap { max-width:1100px; margin:0 auto; padding:16px; }
   .panel { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
   .btn { border:1.5px solid var(--accent); background:var(--accent); color:#fff; border-radius:10px; padding:9px 16px; font:inherit; font-weight:700; cursor:pointer; text-decoration:none; display:inline-block; }
@@ -82,9 +82,9 @@
 </style>
 </head>
 <body>
-<div class="top"><div class="top-in"><div class="brand">Розсадка і відвідуваність</div>
+<div class="top"><div class="top-in"><a class="brand" href="home.html"><i></i>BoikoTools</a><span class="crumb">Розсадка й відвідуваність</span>
   <button class="clk" id="clk" title="Розклад дзвінків">🕒 розклад</button>
-  <a class="btn ghost" href="editor.html">Кабінет вчителя</a></div></div>
+  <a class="btn ghost" href="home.html">← Головна</a></div></div>
 <div id="schdlg" class="hidden"><div class="box"><h1 style="font-size:20px">Розклад дзвінків</h1><div class="muted" style="font-size:14px;margin-bottom:6px">Кожен урок з нового рядка: <b>початок-кінець</b>, наприклад 08:30-09:15. Однаковий для всіх днів. Зберігається в цьому браузері.</div><textarea id="schtxt" placeholder="08:30-09:15&#10;09:25-10:10"></textarea><div style="display:flex;gap:8px;margin-top:10px"><button class="btn" id="schsave">Зберегти</button><button class="btn ghost" id="schcancel">Закрити</button></div><div class="err" id="scherr"></div></div></div>
 
 
@@ -101,7 +101,7 @@
       <div><label class="f">Кабінет</label><select id="room-sel"><option value="">Звичайний кабінет</option><option value="Кабінет хімії">Кабінет хімії</option></select></div>
       <div id="datebox"><label class="f">Дата</label><input type="date" id="date"></div>
       <div id="lessonbox"><label class="f">Урок (необов'язково)</label><select id="lesson"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option></select></div>
-      <div style="display:flex;gap:6px"><button class="btn on" id="m-att">Відвідуваність</button><button class="btn ghost" id="m-rem" title="Тап по учню додає паличку">✎ Зауваження</button><button class="btn ghost" id="m-edit">Налаштувати розсадку</button></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn on" id="m-att">Відвідуваність</button><button class="btn ghost" id="m-rem" title="Тап по учню додає паличку">✎ Зауваження</button><button class="btn ghost" id="m-edit">Налаштувати розсадку</button></div>
       <span class="sv" id="sv"></span>
     </div>
 

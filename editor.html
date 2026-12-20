@@ -348,7 +348,7 @@
 
   /* ---------- екрани ---------- */
   function topbar(inner) {
-    return '<div class="top"><div class="top-in"><a class="brand" href="home.html" title="На головну" style="color:#fff;text-decoration:none"><i></i>BoikoTools</a>' + (inner || '') + '</div></div>';
+    return '<div class="top"><div class="top-in"><a class="brand" href="home.html" title="На головну" style="color:#fff;text-decoration:none"><i></i>BoikoTools</a>' + '<a class="btn ghost" href="home.html" style="text-decoration:none">← Головна</a>' + (inner || '') + '</div></div>';
   }
   function showLogin(msg) {
     stopMon(); S.view = 'login';
@@ -372,23 +372,14 @@
   }
 
   const TOOLS = [
-    ['🪑', 'Розсадка', 'Схема кабінету, посадка по групах', 'seating.html'],
-    ['📁', 'Матеріали', 'Свої HTML-файли для класів', 'materials.html'],
-    ['📋', 'Журнал і оцінки', 'Самостійні та оцінки з Extra', 'journal.html'],
-    ['🕒', 'Відпрацювання', 'Призначити дату, автоматична 2', 'makeup.html'],
-    ['📅', 'План занять', 'Теми по датах для класів', 'plan.html'],
-    ['👥', 'Списки груп', 'Учні та групи', 'students.html'],
-    ['📡', 'Живий урок', 'Питання в реальному часі', 'live-teacher.html'],
-    ['📖', 'Довідка', 'Як усе працює', 'docs.html'],
-    null,
     ['🏦', 'Банк питань', 'Питання окремо від робіт', '', 'bank'],
     ['📱', 'Вхід на іншому пристрої', 'QR-код для телефона чи планшета', '', 'device'],
+    null,
     ['💾', 'Резервна копія', 'Зберегти все одним файлом', '', 'backup'],
-    ['⚙️', 'Налаштування', 'Групи, пін, підключення', 'start.html#settings'],
     ['♻️', 'Відновити з копії', 'Завантажити файл копії', '', 'restore']
   ];
   function toolsMenu() {
-    return '<details class="tools"><summary class="btn ghost">☰ Інструменти</summary><div class="tools-pop">' +
+    return '<details class="tools"><summary class="btn ghost">Ще</summary><div class="tools-pop">' +
       TOOLS.map(t => !t ? '<hr>' : t[4] ? '<button class="tl" data-act="' + t[4] + '"><span class="ti">' + t[0] + '</span><span><b>' + t[1] + '</b><small>' + t[2] + '</small></span></button>' : '<a href="' + t[3] + '"><span class="ti">' + t[0] + '</span><span><b>' + t[1] + '</b><small>' + t[2] + '</small></span></a>').join('') + '</div></details>';
   }
   document.addEventListener('click', e => { document.querySelectorAll('details.tools[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }); });
@@ -396,34 +387,23 @@
   async function showList() {
     stopMon(); S.view = 'list'; S.cur = null; S.dirty = false;
     app.innerHTML = topbar(toolsMenu() + '<button class="btn ghost" id="imp">Імпорт з файлу</button><button class="btn" id="new">+ Нова робота</button>') +
-      '<div class="wrap"><div id="mkbar"></div><h1>Роботи</h1><input class="tsearch" id="tq" placeholder="Пошук роботи за назвою, темою чи групою…"><div class="panel" id="list"><div class="empty">Завантаження…</div></div></div>';
+      '<div class="wrap"><h1>Самостійні роботи</h1><input class="tsearch" id="tq" placeholder="Пошук роботи за назвою, темою чи групою…"><div class="panel" id="list"><div class="empty">Завантаження…</div></div></div>';
     $('#new').onclick = newTest; $('#imp').onclick = () => $('#importpick').click();
     const srt = r => r.tests.sort((a, b) => String(b.updated).localeCompare(String(a.updated)));
     let cached = null; try { cached = JSON.parse(localStorage.getItem('boot_cache') || 'null'); } catch (e) {}
-    if (cached && cached.tests) { S.tests = srt(cached); $('#tq').oninput = drawTests; drawTests(); mkBar(cached.mk); }   // миттєво показуємо збережене, нижче оновлюємо
+    if (cached && cached.tests) { S.tests = srt(cached); $('#tq').oninput = drawTests; drawTests(); }   // миттєво показуємо збережене, нижче оновлюємо
     try {
       let r; try { r = await api('t_boot'); if (!r || !r.tests) throw new Error('old'); }
       catch (e0) { if (e0.message === 'pin') throw e0; r = Object.assign(await api('t_list'), { mk: await api('t_mk_list').catch(() => null) }); }   // сервер ще без t_boot — старий спосіб
       S.tests = srt(r);
       try { localStorage.setItem('boot_cache', JSON.stringify(r)); } catch (e) {}
       if (S.view !== 'list') return;
-      $('#tq').oninput = drawTests; drawTests(); mkBar(r.mk);
+      $('#tq').oninput = drawTests; drawTests();
     } catch (e) { if (e.message !== 'pin' && !cached) $('#list').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; if (!cached) return; }
     monTimer = setInterval(async () => {                       // лічильник відкритих робіт оновлюється сам
       if (S.view !== 'list' || document.hidden) return;
       try { const r = await api('t_list'); S.tests = srt(r); drawTests(); } catch (e) {}
     }, 20000);
-  }
-  function mkBar(r) {   // нагадування про відпрацювання (дані приходять разом зі списком)
-    try {
-      if (!r || !r.items) return;
-      const act = r.items.filter(m => m.status === 'pending'), nt = r.items.filter(m => m.notice), el = $('#mkbar');
-      if (!el || S.view !== 'list' || (!act.length && !nt.length)) { if (el) el.innerHTML = ''; return; }
-      const soon = act.filter(m => m.due <= r.today).length;
-      el.innerHTML = '<a href="makeup.html" class="openbar" style="text-decoration:none;color:inherit;background:' + (nt.length ? '#fbe0dc;border-color:#f0b3aa' : '#fff4e5;border-color:#f3d9a8') + '">' +
-        (nt.length ? '⚠ <b>Не здали вчасно (автоматично 2): ' + nt.map(m => esc(m.name)).join(', ') + '</b> · ' : '') +
-        '🕒 Відпрацювань очікується: <b>' + act.length + '</b>' + (soon ? ' · здати сьогодні: <b>' + soon + '</b>' : '') + ' <span style="margin-left:auto;text-decoration:underline">Відкрити →</span></a>';
-    } catch (e) {}
   }
   const folderOf = t => t.folder || (t.groups && t.groups.length && /^\d+/.test(t.groups[0]) ? t.groups[0].match(/^\d+/)[0] + ' клас' : '') || 'Без класу';
   const folderCmp = (a, b) => a.localeCompare(b, 'uk', { numeric: true });

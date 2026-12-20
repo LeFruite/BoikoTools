@@ -6,11 +6,14 @@
 <title>Підключення — BoikoTools</title>
 <script src="config.js"></script>
 <link rel="icon" href="icon-192.png">
-<meta name="theme-color" content="#1f7a5a">
+<meta name="theme-color" content="#12202a">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="ui.css">
 <style>
-  :root { --bg:#f3f1ea; --card:#fff; --ink:#1d2a2e; --muted:#667378; --line:#dcd9ce; --accent:#1f7a5a; --accent-soft:#e3f2ec; --bad:#c0392b; --amber-soft:#fff1d6; }
+  :root { --bg:#edf1f1; --card:#fff; --ink:#12202a; --muted:#5b6a74; --line:#d2dadd; --accent:#1b4fd8; --accent-dark:#153cab; --accent-soft:#e6edfc; --bad:#b42318; --bad-soft:#fdeceb; --amber-soft:#fff4d6; --ok:#15803d; }
   * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 Onest,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
   .wrap { max-width:720px; margin:0 auto; padding:20px 16px 60px; }
   h1 { font-size:26px; margin:6px 0 4px; } .lead { color:var(--muted); margin:0 0 18px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:14px; }
@@ -27,11 +30,12 @@
   ol { padding-left:20px; margin:8px 0; } li { margin:4px 0; }
   .hidden { display:none !important; }
   a.link { color:var(--accent); cursor:pointer; text-decoration:underline; background:none; border:0; font:inherit; padding:0; }
-  code { background:#eef0ee; padding:1px 5px; border-radius:5px; }
+  code { background:#e5eaec; padding:1px 5px; border-radius:5px; }
 </style>
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 </head>
 <body>
+<div class="top"><div class="top-in"><a class="brand" href="home.html"><i></i>BoikoTools</a><span class="crumb">Налаштування</span><a class="btn ghost" href="home.html">← Головна</a></div></div>
 <div class="wrap">
   <h1>BoikoTools — підключення</h1>
   <p class="lead">Усе зберігається у вашому Google-акаунті: учні й оцінки бачите тільки ви. Налаштування займає кілька хвилин.</p>
