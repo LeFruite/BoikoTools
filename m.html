@@ -10,11 +10,27 @@
   #msg { display:grid; place-items:center; height:100%; text-align:center; padding:20px; }
   iframe { position:fixed; inset:0; width:100%; height:100%; border:0; background:#fff; }
   .hidden { display:none; }
+  #video { position:fixed; inset:0; z-index:10; background:#000; display:flex; flex-direction:column; }
+  #video button { padding:12px; border:0; font:inherit; cursor:pointer; }
+  #video iframe { position:static; flex:1; min-height:0; background:#000; }
 </style>
 </head>
 <body>
 <div id="msg">Завантаження…</div>
 <script>
+function showVideo(d) {
+  if (!d || d.type !== 'yt' || !/^[\w-]{11}$/.test(d.id)) return;
+  document.getElementById('video')?.remove();
+  const box = document.createElement('div'); box.id = 'video';
+  const close = document.createElement('button'); close.textContent = '✕ Закрити відео';
+  close.onclick = () => box.remove();
+  const v = document.createElement('iframe');
+  v.referrerPolicy = 'strict-origin-when-cross-origin';
+  v.allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture';
+  const start = Math.max(0, Math.floor(d.start) || 0), end = Math.floor(d.end) || 0;
+  v.src = `https://www.youtube.com/embed/${d.id}?rel=0&autoplay=1&playsinline=1&start=${start}` + (end > start ? `&end=${end}` : '');
+  box.append(close, v); document.body.appendChild(box);
+}
 (async () => {
   const msg = document.getElementById('msg');
   const id = new URLSearchParams(location.search).get('id') || '';
@@ -29,6 +45,8 @@
     // Сторінка вчителя виконується в ізольованій «пісочниці»: вона працює, але не має доступу до цього сайту.
     f.setAttribute('sandbox', 'allow-scripts allow-forms allow-popups allow-modals allow-downloads');
     f.setAttribute('allow', 'autoplay; fullscreen; clipboard-write');
+    // YouTube не працює всередині пісочниці, тому плеєр відкривається тут, за запитом уроку.
+    addEventListener('message', ev => { if (ev.source === f.contentWindow) showVideo(ev.data); });
     f.srcdoc = j.html;
     document.body.appendChild(f); msg.classList.add('hidden');
   } catch (e) { msg.textContent = e.message && e.message !== 'Failed to fetch' ? e.message : 'Немає зв\'язку із сервером. Перевірте інтернет і спробуйте ще раз.'; }
