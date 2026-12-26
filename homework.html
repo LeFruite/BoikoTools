@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Домашнє завдання</title>
+<script src="config.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#12202a">
 <link rel="icon" href="icon-192.png">
@@ -13,26 +14,33 @@
   .wrap { max-width:760px; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:12px; }
   textarea.in { min-height:140px; resize:vertical; }
+  .chips { margin:8px 0 14px; }
 </style>
 </head>
 <body>
 <div class="top"><div class="top-in"><a class="brand" href="home.html"><i></i>BoikoTools</a><span class="crumb">Домашнє завдання</span><a class="btn ghost" href="home.html">← Головна</a></div></div>
 <div class="wrap">
   <form class="panel" id="f">
+    <label class="f">Кому</label>
+    <div class="chips" id="kinds"></div>
+    <div id="stubox" class="hidden">
+      <div id="login" class="grid hidden"><input class="in" type="password" id="pin" placeholder="Пін вчителя" aria-label="Пін вчителя"><button class="btn" type="button" id="go">Показати учнів</button></div>
+      <select class="in hidden" id="group" aria-label="Група"></select>
+      <p class="err" id="serr"></p>
+    </div>
+    <div class="chips" id="who"></div>
     <div class="grid">
-      <div><label class="f" for="kind">Кому</label><select class="in" id="kind"><option value="Класи">Класи</option><option value="Підгрупи">Підгрупи</option></select></div>
-      <div><label class="f" for="who">Назва, як на hw (кілька — через кому)</label><input class="in" id="who" required></div>
-      <div><label class="f" for="subject">Предмет, як на hw</label><input class="in" id="subject" required></div>
+      <div><label class="f" for="subject">Предмет</label><select class="in" id="subject"><option>Біологія</option><option>Географія</option></select></div>
       <div><label class="f" for="deadline">Термін здачі</label><input class="in" type="date" id="deadline" required></div>
-      <div><label class="f" for="limit">Час виконання</label><input class="in" id="limit"></div>
-      <div><label class="f" for="title">Назва</label><input class="in" id="title" required></div>
+      <div><label class="f" for="limit">Час виконання, хв</label><select class="in" id="limit"></select></div>
+      <div><label class="f" for="title">Назва (можна не заповнювати)</label><input class="in" id="title"></div>
       <div><label class="f" for="learn">Вивчити</label><input class="in" id="learn"></div>
       <div><label class="f" for="read">Прочитати</label><input class="in" id="read"></div>
       <div><label class="f" for="listen">Прослухати</label><input class="in" id="listen"></div>
       <div><label class="f" for="write">Написати</label><input class="in" id="write"></div>
     </div>
     <label class="f" for="task">Завдання</label><textarea class="in" id="task"></textarea>
-    <p class="muted">Відкриється hw.boiko.com.ua із заповненою формою. Файли додайте там, перевірте й натисніть «Створити».</p>
+    <p class="muted">Відкриється hw.boiko.com.ua із заповненою формою. Перевірте її й натисніть «Створити».</p>
     <button class="btn" type="submit">📤 Дати ДЗ</button>
   </form>
 </div>
@@ -40,18 +48,77 @@
 <script>
 (function () {
   'use strict';
-  var IDS = ['kind', 'who', 'subject', 'deadline', 'limit', 'title', 'learn', 'read', 'listen', 'write', 'task'];
-  var KEEP = ['kind', 'who', 'subject', 'limit'];
+  var SUB = { '6': 'Географія', '7': 'Біологія', '8': 'Біологія', '9': 'Географія' };
+  var GROUPS = ['6-1', '6-2', '6-3', '6-4', '7-1', '7-2', '8-2', '8-4', '9-5', '9-6', '9-7'];
+  var LISTS = {
+    'Класи': ['6 Харків', '7 Харків', '8 Харків', '9 Харків'],
+    'Підгрупи': GROUPS.map(function (g) { return g + ' ' + SUB[g.charAt(0)]; })
+  };
   var $ = function (id) { return document.getElementById(id); };
-  try { var last = JSON.parse(localStorage.getItem('hw_last') || '{}'); KEEP.forEach(function (k) { if (last[k]) $(k).value = last[k]; }); } catch (e) {}
+  var kind = 'Класи', picked = [], students = null, PIN = '';
+  try { PIN = sessionStorage.getItem('pin') || ''; } catch (e) {}
+
+  function chip(text, on, click) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip'; b.textContent = text; b.setAttribute('aria-pressed', on);
+    b.onclick = click; return b;
+  }
+  function draw() {
+    $('kinds').textContent = ''; $('who').textContent = '';
+    ['Класи', 'Підгрупи', 'Учні'].forEach(function (k) {
+      $('kinds').appendChild(chip(k, k === kind, function () { kind = k; picked = []; draw(); if (k === 'Учні' && !students && PIN) load(); }));
+    });
+    $('stubox').classList.toggle('hidden', kind !== 'Учні');
+    $('login').classList.toggle('hidden', !!students);
+    $('group').classList.toggle('hidden', !students);
+    var list = kind !== 'Учні' ? LISTS[kind] : ((students && students[$('group').value]) || []).map(function (x) { return x.name; }).sort(function (a, b) { return a.localeCompare(b, 'uk'); });
+    list.forEach(function (name) {
+      var on = picked.indexOf(name) >= 0;
+      $('who').appendChild(chip(name, on, function () {
+        if (on) picked.splice(picked.indexOf(name), 1);
+        else {
+          var subj = SUB[(kind === 'Учні' ? $('group').value : name).charAt(0)];
+          if (picked.length && subj !== $('subject').value) picked = [];   // одне ДЗ — один предмет
+          picked.push(name); if (subj) $('subject').value = subj;
+        }
+        draw();
+      }));
+    });
+  }
+  async function load() {
+    $('serr').textContent = '';
+    try {
+      if (!window.SCRIPT_URL) throw new Error('Сайт не підключено до Google Таблиці (start.html)');
+      var r = await fetch(window.SCRIPT_URL, { method: 'POST', body: new URLSearchParams({ action: 't_stu_get', pin: PIN }) });
+      var j = await r.json();
+      if (j.error) throw new Error(j.error === 'pin' ? 'Невірний пін' : j.error);
+      students = j.students || {};
+      try { sessionStorage.setItem('pin', PIN); } catch (e) {}
+      $('group').innerHTML = '';
+      (j.groups || []).forEach(function (g) { $('group').add(new Option(g, g)); });
+      draw();
+    } catch (e) { $('serr').textContent = e.message; }
+  }
+  $('go').onclick = function () { PIN = $('pin').value; load(); };
+  $('pin').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); $('go').click(); } };
+  $('group').onchange = function () { picked = []; draw(); };
+
+  $('limit').add(new Option('без обмеження', ''));
+  for (var m = 5; m <= 30; m += 5) $('limit').add(new Option(m, m));
+  $('limit').value = '15';
+  var next = new Date(); next.setDate(next.getDate() + 7);
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+  $('deadline').value = next.getFullYear() + '-' + pad(next.getMonth() + 1) + '-' + pad(next.getDate());
+
   $('f').addEventListener('submit', function (e) {
     e.preventDefault();
-    var d = {}, keep = {};
-    IDS.forEach(function (k) { d[k] = $(k).value.trim(); });
-    KEEP.forEach(function (k) { keep[k] = d[k]; });
-    try { localStorage.setItem('hw_last', JSON.stringify(keep)); } catch (err) {}
+    if (!picked.length) { alert('Оберіть, кому дати ДЗ.'); return; }
+    var d = { kind: kind, who: picked };
+    ['subject', 'deadline', 'limit', 'title', 'learn', 'read', 'listen', 'write', 'task'].forEach(function (k) { d[k] = $(k).value.trim(); });
+    if (!d.title) d.title = d.subject + ': ДЗ на ' + d.deadline.slice(8) + '.' + d.deadline.slice(5, 7);
     window.open('https://hw.boiko.com.ua/teacher/set-homework/set-hw#bt=' + encodeURIComponent(JSON.stringify(d)), '_blank');
   });
+  draw();
 })();
 </script>
 </body>
