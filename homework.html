@@ -27,6 +27,7 @@
       <div id="login" class="grid hidden"><input class="in" type="password" id="pin" placeholder="Пін вчителя" aria-label="Пін вчителя"><button class="btn" type="button" id="go">Показати учнів</button></div>
       <select class="in hidden" id="group" aria-label="Група"></select>
       <p class="err" id="serr"></p>
+      <button class="btn ghost hidden" type="button" id="check">🔎 Перевірити імена на hw</button>
     </div>
     <div class="chips" id="who"></div>
     <div class="grid">
@@ -71,6 +72,7 @@
     $('stubox').classList.toggle('hidden', kind !== 'Учні');
     $('login').classList.toggle('hidden', !!students);
     $('group').classList.toggle('hidden', !students);
+    $('check').classList.toggle('hidden', !students);
     var list = kind !== 'Учні' ? LISTS[kind] : ((students && students[$('group').value]) || []).map(function (x) { return x.name; }).sort(function (a, b) { return a.localeCompare(b, 'uk'); });
     list.forEach(function (name) {
       var on = picked.indexOf(name) >= 0;
@@ -101,6 +103,11 @@
   }
   $('go').onclick = function () { PIN = $('pin').value; load(); };
   $('pin').onkeydown = function (e) { if (e.key === 'Enter') { e.preventDefault(); $('go').click(); } };
+  $('check').onclick = function () {
+    var all = {};
+    Object.keys(students).forEach(function (g) { all[g] = students[g].map(function (x) { return x.name; }); });
+    window.open('https://hw.boiko.com.ua/teacher/set-homework/set-hw#check=' + encodeURIComponent(JSON.stringify(all)), '_blank');
+  };
   $('group').onchange = function () { picked = []; draw(); };
 
   $('limit').add(new Option('без обмеження', ''));
