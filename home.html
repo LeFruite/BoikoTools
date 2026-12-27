@@ -299,5 +299,6 @@
   $('qrb').onclick = () => { const b = $('qr'); if (b.innerHTML) { b.innerHTML = ''; return; } try { b.innerHTML = '<div class="qr">' + QRLite.svg(studUrl(), 200) + '</div>'; } catch (e) { b.textContent = 'QR-код створити не вдалося'; } };
 })();
 </script>
+<script src="extra-send.js"></script>
 </body>
 </html>
