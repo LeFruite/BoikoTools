@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Живий урок — табло вчителя</title>
 <script src="config.js"></script>
+<script src="auth.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f7a5a">
 <link rel="icon" href="icons/icon-192.png">
@@ -148,7 +149,7 @@
     try {
       const list = await (await fetch('live/index.json?r=' + Date.now())).json(), it = list.find(x => x.title === title); if (!it) return;
       const sc = await (await fetch('live/' + it.file + '?r=' + Date.now())).json();
-      sc.screens.forEach(s => { if (s.img) IMGS[s.id] = { src: 'live/' + s.img, cap: s.imgCap || '' }; });
+      sc.screens.forEach(s => { if (s.img) IMGS[s.id] = { src: 'live/' + s.img.replace(/^img\//, ''), cap: s.imgCap || '' }; });
     } catch (e) {}
   }
   const figure = id => IMGS[id] ? '<figure class="fig"><img src="' + esc(IMGS[id].src) + '" alt="' + esc(IMGS[id].cap) + '">' + (IMGS[id].cap ? '<figcaption>' + esc(IMGS[id].cap) + '</figcaption>' : '') + '</figure>' : '';
@@ -170,7 +171,7 @@
   /* --- вхід --- */
   async function boot() {
     if (!PIN) return show('login');
-    try { await api('t_auth'); } catch (e) { return; }
+    try { await api('t_auth'); } catch (e) { if (e.message !== 'pin') { show('login'); $('lerr').textContent = e.message; } return; }
     if (SID) { try { await api('t_live_state', { id: SID, name: NAME }); return openBoard(); } catch (e) { SID = ''; } }
     openSetup();
   }
@@ -187,7 +188,7 @@
       const list = await (await fetch('live/index.json?r=' + Date.now())).json();
       $('sc').innerHTML = list.map(x => '<option value="' + esc(x.file) + '">' + esc(x.title) + '</option>').join('');
       const r = await api('t_roster'); groups = Object.keys(r.groups).filter(g => r.groups[g].length);
-      $('gr').innerHTML = groups.map(g => '<button class="chip" data-g="' + esc(g) + '">' + esc(g) + '</button>').join('') || '<span class="muted">У журналі немає груп із учнями.</span>';
+      $('gr').innerHTML = groups.map(g => '<button class="chip' + (sel.has(g) ? ' on' : '') + '" data-g="' + esc(g) + '">' + esc(g) + '</button>').join('') || '<span class="muted">У журналі немає груп із учнями.</span>';
       $('gr').querySelectorAll('.chip').forEach(b => b.onclick = () => { const g = b.dataset.g; sel.has(g) ? sel.delete(g) : sel.add(g); b.classList.toggle('on', sel.has(g)); });
     } catch (e) { $('serr').textContent = e.message; }
   }
@@ -219,7 +220,13 @@
     clearInterval(timer); poll(); timer = setInterval(poll, 2000);
     api('t_live_state', { id: SID, name: NAME }).then(f => loadImgs(f.title)).then(() => { last = ''; poll(); }).catch(() => {});
   }
-  async function poll() {
+  let polling = false, again = false;
+  async function poll() {   // запити не накладаються, щоб стара відповідь не відкотила екран
+    if (polling) { again = true; return; }
+    polling = true;
+    try { await pollOnce(); } finally { polling = false; if (again) { again = false; poll(); } }
+  }
+  async function pollOnce() {
     try { ST = await api('t_live_state', { id: SID, name: NAME }); } catch (e) { if (e.message === 'not_found') { clearInterval(timer); try { localStorage.removeItem('live_sid'); } catch (er) {} SID = ''; openSetup(); } return; }
     const key = JSON.stringify(ST); if (key === last) return; last = key; render();
   }

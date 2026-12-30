@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Матеріали</title>
 <script src="config.js"></script>
+<script src="auth.js"></script>
 <script src="qr-lite.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#12202a">
@@ -150,7 +151,7 @@
     MODE = m; $('m-link').setAttribute('aria-selected', m === 'link'); $('m-file').setAttribute('aria-selected', m === 'file');
     $('f-url').classList.toggle('hidden', m !== 'link'); $('f-file').classList.toggle('hidden', m !== 'file'); canSend();
   }
-  $('m-link').onclick = () => setMode('link'); $('m-file').onclick = () => setMode('file');
+  $('m-link').onclick = () => { REPLACE = ''; setMode('link'); }; $('m-file').onclick = () => { REPLACE = ''; setMode('file'); };   // ручна зміна режиму скасовує «заміну файлу»
   function canSend() { $('send').disabled = MODE === 'link' ? !/^https?:\/\/\S+/i.test($('url').value.trim()) : !HTML; }
   $('url').addEventListener('input', () => {
     const v = $('url').value.trim(), t = /^https?:\/\//i.test(v) ? typeOf(v) : '';

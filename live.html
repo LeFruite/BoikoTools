@@ -61,7 +61,7 @@
     try {
       const list = await (await fetch('live/index.json?r=' + Date.now())).json(), it = list.find(x => x.title === title); if (!it) return;
       const sc = await (await fetch('live/' + it.file + '?r=' + Date.now())).json();
-      sc.screens.forEach(s => { if (s.img) IMGS[s.id] = { src: 'live/' + s.img, cap: s.imgCap || '' }; });
+      sc.screens.forEach(s => { if (s.img) IMGS[s.id] = { src: 'live/' + s.img.replace(/^img\//, ''), cap: s.imgCap || '' }; });
     } catch (e) {}
   }
   const figure = id => IMGS[id] ? '<figure class="fig"><img src="' + esc(IMGS[id].src) + '" alt="' + esc(IMGS[id].cap) + '">' + (IMGS[id].cap ? '<figcaption>' + esc(IMGS[id].cap) + '</figcaption>' : '') + '</figure>' : '';

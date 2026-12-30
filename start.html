@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Підключення — BoikoTools</title>
 <script src="config.js"></script>
-<link rel="icon" href="icon-192.png">
+<script src="auth.js"></script>
+<link rel="icon" href="icons/icon-192.png">
 <meta name="theme-color" content="#12202a">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -175,7 +176,7 @@
   const sErr = e => e.message === 'unknown_action' || /INVALID_ACTION|незрозуміло/.test(e.message) ? 'У вашому Code.gs пін і групи змінюються прямо в коді (TEACHER_PIN, KNOWN_GROUPS), а не тут. Оновіть Code.gs до шаблонної версії, щоб налаштування працювали.' : e.message;
   function sInfo() { const u = sUrl(); $('sinfo').innerHTML = 'Скрипт: <b>' + (u ? '…' + u.slice(-18) : 'не підключено') + '</b><br>Вхід лише за пін: <b>' + (window.REGISTRY_URL ? 'увімкнено' : 'вимкнено') + '</b>'; }
   sInfo();
-  $('slogout').onclick = () => { try { sessionStorage.removeItem('pin'); localStorage.removeItem('script_api'); } catch (e) {} location.href = 'editor.html'; };
+  $('slogout').onclick = async () => { try { await window.forgetDevice(false); } catch (e) {} try { sessionStorage.removeItem('pin'); localStorage.removeItem('script_api'); } catch (e) {} location.href = 'editor.html'; };
   $('sload').onclick = async () => {
     const url = sUrl(); if (!url) return say($('smsg'), 'Спершу підключіть скрипт.', 'err');
     say($('smsg'), 'Завантажую…');

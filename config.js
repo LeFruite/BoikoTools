@@ -10,10 +10,19 @@ window.REGISTRY_URL = "https://script.google.com/macros/s/AKfycbw3fonVZ-1bbboMZq
   try { if (own && host && location.hostname.toLowerCase() === host.toLowerCase()) url = own; } catch (e) {}
   if (!url) {
     try {
+      var full = function (v) {   // приймаємо лише ID розгортання або адресу Google Apps Script
+        if (/^[A-Za-z0-9_\-]{20,}$/.test(v)) return "https://script.google.com/macros/s/" + v + "/exec";
+        return /^https:\/\/script\.google\.com\/(macros|a\/macros\/[^\/?#]+)\/s\/[A-Za-z0-9_\-]+\/exec$/.test(v) ? v : "";
+      };
       var q = new URLSearchParams(location.search).get("api");
-      if (q) localStorage.setItem("script_api", q);
+      var old = full(localStorage.getItem("script_api") || "");
+      if (q && full(q) && full(q) !== old &&
+          (!old || confirm("Посилання веде на ІНШИЙ сервер. Підключитися до нього?\nЯкщо ви цього не чекали — натисніть «Скасувати»."))) {
+        localStorage.setItem("script_api", q);
+        sessionStorage.removeItem("pin");
+      }
       var v = localStorage.getItem("script_api") || "";
-      if (v) { url = /^https?:\/\//.test(v) ? v : "https://script.google.com/macros/s/" + v + "/exec"; fromStorage = true; window.SCRIPT_API_ID = v; }
+      if (full(v)) { url = full(v); fromStorage = true; window.SCRIPT_API_ID = v; }
     } catch (e) {}
   }
   window.SCRIPT_URL = url; window.SCRIPT_FROM_STORAGE = fromStorage;

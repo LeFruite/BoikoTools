@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="config.js"></script>
+<script src="auth.js"></script>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1f7a5a">
 <link rel="icon" href="icons/icon-192.png">
@@ -365,7 +366,7 @@
         } catch (e) {}
       }
       if (!SCRIPT_URL) return showLogin('Невірний пін');
-      try { await api('t_auth'); try { sessionStorage.setItem('pin', S.pin); } catch (e) {} showList(); }
+      try { await api('t_auth'); try { sessionStorage.setItem('pin', S.pin); } catch (e) {} await showList(); offerDraft(); }
       catch (e) { if (e.message !== 'pin') showLogin(e.message); }
     };
     $('#login-go').onclick = go; $('#pin').onkeydown = e => { if (e.key === 'Enter') go(); }; $('#pin').focus();
@@ -881,14 +882,32 @@
   }
   $('#filepick').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f && S.pickTarget) uploadImage(f, S.pickTarget); });
 
+  /* ---------- чернетка на пристрої (iPad не попереджає про закриття сторінки) ---------- */
+  const DRAFT = 'editor_draft';
+  function keepDraft() { if (S.dirty && S.cur) { try { localStorage.setItem(DRAFT, JSON.stringify({ url: window.SCRIPT_URL, test: S.cur })); } catch (e) {} } }
+  function dropDraft() { try { localStorage.removeItem(DRAFT); } catch (e) {} }
+  setInterval(keepDraft, 3000);
+  window.addEventListener('pagehide', keepDraft);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keepDraft(); });
+  function offerDraft() {
+    let d = null; try { d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); } catch (e) {}
+    if (!d || !d.test || d.url !== window.SCRIPT_URL) return;
+    if (!confirm('Є незбережена чернетка «' + (d.test.title || '') + '». Відновити?')) return dropDraft();
+    S.cur = normalize(d.test); S.dirty = true; showEdit();
+  }
+
   /* ---------- збереження ---------- */
   async function saveCur() {
-    const t = S.cur;
+    const t = S.cur, sent = JSON.stringify(t);
     try {
-      const r = await api('t_save', { id: t.id, json: JSON.stringify(t) });
-      t.sheetName = r.sheetName; S.dirty = false;
-      const s = $('#savestate'); if (s) { s.textContent = 'Збережено'; s.classList.remove('dirty'); }
-      toast('Збережено'); return true;
+      const r = await api('t_save', { id: t.id, json: sent });
+      const same = JSON.stringify(t) === sent;   // чи не редагували, поки тривало збереження
+      t.sheetName = r.sheetName;
+      if (same) {
+        S.dirty = false; dropDraft();
+        const s = $('#savestate'); if (s) { s.textContent = 'Збережено'; s.classList.remove('dirty'); }
+      }
+      toast(same ? 'Збережено' : 'Збережено. Останні правки ще не збережені — натисніть ще раз'); return same;
     } catch (e) { if (e.message !== 'pin') toast('Не вдалося зберегти: ' + e.message, true); return false; }
   }
 
@@ -1585,8 +1604,8 @@
         return void (await pushJournal(fin, S.rf.overwrite));
       }
       case 'dup': return openTest(b.dataset.id, async () => {
-        t.id = newTestId(); t.title += ' (копія)'; delete t.sheetName; t.groups = [];
-        S.cur = t; if (await saveCur()) showList();
+        const c = S.cur; c.id = newTestId(); c.title += ' (копія)'; delete c.sheetName; c.groups = [];
+        if (await saveCur()) showList();
       });
       case 'del': {
         const x = S.tests.find(z => z.id === b.dataset.id);
@@ -1595,7 +1614,7 @@
         return;
       }
       /* навігація */
-      case 'back': if (S.dirty && !confirm('Є незбережені зміни. Вийти без збереження?')) return; S.dirty = false; return showList();
+      case 'back': if (S.dirty && !confirm('Є незбережені зміни. Вийти без збереження?')) return; S.dirty = false; dropDraft(); return showList();
       case 'edit-cur': return showEdit();
       case 'dist-cur': return needSave(showDist)();
       case 'save': return saveCur();
@@ -1706,7 +1725,7 @@
     if (!SCRIPT_URL) { if (window.REGISTRY_URL) return showLogin(); location.replace('start.html'); return; }   // таблиці немає: вхід за пін-кодом (реєстр) або сторінка підключення
     let pin = ''; try { pin = sessionStorage.getItem('pin') || ''; } catch (e) {}
     if (!pin) return showLogin();
-    S.pin = pin; api('t_auth').then(showList).catch(er => { if (er.message !== 'pin') showLogin(er.message); });
+    S.pin = pin; api('t_auth').then(showList).then(offerDraft).catch(er => { if (er.message !== 'pin') showLogin(er.message); });
   })();
 })();
 </script>

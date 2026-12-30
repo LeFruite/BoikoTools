@@ -12,6 +12,7 @@
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
 <title>Розсадка і відвідуваність</title>
 <script src="config.js"></script>
+<script src="auth.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="ui.css">
@@ -184,15 +185,21 @@
     const my = ++loadSeq, c = cls(); if (!c) return;
     try { localStorage.setItem('seat_cls', c); localStorage.setItem('seat_room', room()); } catch (e) {}
     sv('', 'Завантаження…');
+    closePicker(); lock(true);   // поки вантажиться нова група/дата, стару не можна редагувати
     try {
+      await chain;
       const [a, b] = await Promise.all([api('t_seat_get', { cls: c, room: room() }), api('t_att_get', { cls: c, date: $('date').value, lesson: $('lesson').value })]);
       if (my !== loadSeq) return;
-      LAY = normLayout(a.layout) || null; MARKS = b.marks || {}; GRADES = {}; MULTI = !!b.multi; Object.entries(b.grades || {}).forEach(([k, v]) => { GRADES[k] = [].concat(v); }); dirty = false; sv('', '');
+      LAY = normLayout(a.layout) || null; applyMarks(b); failed = false; dirty = false; sv('', '');
       if (!LAY) { LAY = emptyLayout(4, 3, 2); if (mode === 'att') { mode = 'edit'; } }
-      draw();
-    } catch (e) { if (e.message !== 'pin') sv('bad', 'Помилка: ' + e.message); }
+      draw(); lock(false);
+    } catch (e) { if (my === loadSeq && e.message !== 'pin') sv('bad', 'Помилка: ' + e.message + ' (змініть групу чи дату або оновіть сторінку)'); }
   }
-  ['cls', 'date', 'lesson', 'room-sel'].forEach(id => $(id).addEventListener('change', () => { if (dirty && !confirm('Є незбережені зміни розсадки. Перейти без збереження?')) return; loadAll(); }));
+  function lock(on) { ['att-view', 'edit-view'].forEach(id => { $(id).style.pointerEvents = on ? 'none' : ''; $(id).style.opacity = on ? '.4' : ''; }); }
+  ['cls', 'date', 'lesson', 'room-sel'].forEach(id => { const el = $(id); el.addEventListener('focus', () => { el.dataset.prev = el.value; }); el.addEventListener('change', () => {
+    if (dirty && !confirm('Є незбережені зміни розсадки. Перейти без збереження?')) { el.value = el.dataset.prev || el.value; return; }
+    el.dataset.prev = el.value; loadAll();
+  }); });
   $('m-att').onclick = () => { if (dirty && !confirm('Є незбережені зміни розсадки. Перейти без збереження?')) return; mode = 'att'; if (dirty) loadAll(); else draw(); };
   $('m-edit').onclick = () => { mode = 'edit'; draw(); };
   $('m-rem').onclick = () => { remMode = !remMode; $('m-rem').className = 'btn ' + (remMode ? 'on' : 'ghost'); if (mode !== 'att') { mode = 'att'; draw(); } else drawAtt(); };
@@ -246,17 +253,27 @@
     const rs = Object.values(REM).reduce((a, b) => a + b, 0);
     $('sum').textContent = 'Н: ' + n + (ng ? ' · Оцінок: ' + ng : '') + (rs ? ' · Зауважень: ' + rs : '');
   }
-  let chain = Promise.resolve(), pending = 0;
-  const send = (action, data, onFail) => {   // запити йдуть суворо по черзі, щоб порядок кліків збігався з порядком запису
+  let chain = Promise.resolve(), pending = 0, failed = false;
+  async function resync() {   // після помилки показуємо те, що справді записано на сервері
+    const my = loadSeq;
+    try {
+      const b = await api('t_att_get', { cls: cls(), date: $('date').value, lesson: $('lesson').value });
+      if (my !== loadSeq || pending) return;
+      failed = false; applyMarks(b); drawAtt();
+    } catch (e) {}
+  }
+  function applyMarks(b) { MARKS = b.marks || {}; GRADES = {}; MULTI = !!b.multi; Object.entries(b.grades || {}).forEach(([k, v]) => { GRADES[k] = [].concat(v); }); }
+  const send = (action, data) => {   // запити йдуть суворо по черзі, щоб порядок кліків збігався з порядком запису
     pending++; sv('', 'Зберігаю…');
-    chain = chain.then(() => api(action, Object.assign({ cls: cls(), date: $('date').value, lesson: $('lesson').value }, data)))
-      .then(() => { pending--; if (!pending) sv('ok', '✓ Записано в журнал'); })
-      .catch(err => { pending--; onFail(); sv('bad', 'Не збережено: ' + (err.message === 'ambiguous' ? 'учня не вдалося однозначно знайти в журналі' : err.message)); if (err.message !== 'pin') toast('Не вдалося записати для ' + short(data.name), true); });
+    const body = Object.assign({ cls: cls(), date: $('date').value, lesson: $('lesson').value }, data);   // фіксуємо в момент кліку
+    chain = chain.then(() => api(action, body))
+      .then(() => { pending--; if (!pending) { if (failed) resync(); else sv('ok', '✓ Записано в журнал'); } })
+      .catch(err => { pending--; failed = true; sv('bad', 'Не збережено: ' + (err.message === 'ambiguous' ? 'учня не вдалося однозначно знайти в журналі' : err.message)); if (err.message !== 'pin') toast('Не вдалося записати для ' + short(data.name), true); if (!pending) resync(); });
     return chain;
   };
   function setAbs(name, nxt) {   // Н ↔ порожньо
-    const old = MARKS[name] || ''; if (nxt) MARKS[name] = nxt; else delete MARKS[name]; drawAtt();
-    send('t_att_set', { name, mark: nxt }, () => { if (old) MARKS[name] = old; else delete MARKS[name]; drawAtt(); });
+    if (nxt) MARKS[name] = nxt; else delete MARKS[name]; drawAtt();
+    send('t_att_set', { name, mark: nxt });
   }
   const MAX_GRADES = 5;
   function setGrade(name, g, i) {   // i — яка саме оцінка учня за день (0 — перша); g = '' — прибрати
@@ -264,7 +281,7 @@
     if (g) list[i] = g; else list.splice(i, 1);
     const put = v => { if (v.length) GRADES[name] = v; else delete GRADES[name]; drawAtt(); };
     put(list);
-    send('t_grade_set', { name, grade: g, n: i + 1 }, () => put(old));
+    send('t_grade_set', { name, grade: g, n: i + 1 });
   }
   /* повноекранний вибір оцінки: тап по учню */
   function openPicker(name) {

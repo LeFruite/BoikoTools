@@ -578,10 +578,12 @@
     (INFO.groups[c] || []).slice().sort((a, b) => a.localeCompare(b, 'uk')).forEach(n => ss.add(new Option(n, n)));
     ss.disabled = false;
   });
-  const REV_ERR = { off: 'Розбір для цієї роботи вчитель ще не відкрив.', no_row: 'Результатів для цього учня не знайдено.', not_finished: 'Цю роботу ще не завершено.', not_found: 'Роботу не знайдено.' };
+  const REV_ERR = { off: 'Розбір для цієї роботи вчитель ще не відкрив.', no_row: 'Результатів для цього учня не знайдено.', not_finished: 'Цю роботу ще не завершено.', not_found: 'Роботу не знайдено.', forbidden: 'Розбір відкривається лише на пристрої, з якого писали роботу.' };
+  const revStore = (cls, name) => 'rev_key_' + TEST_ID + '|' + cls + '|' + name;
+  function revKey(cls, name) { try { return localStorage.getItem(revStore(cls, name)) || ''; } catch (e) { return ''; } }
   function openReview(cls, name, quiet) {
     if (!cls || !name) { alert('Оберіть клас і прізвище.'); return Promise.resolve(false); }
-    return getJson('review=' + encodeURIComponent(TEST_ID) + '&cls=' + encodeURIComponent(cls) + '&name=' + encodeURIComponent(name)).then(r => {
+    return getJson('review=' + encodeURIComponent(TEST_ID) + '&cls=' + encodeURIComponent(cls) + '&name=' + encodeURIComponent(name) + '&k=' + encodeURIComponent(revKey(cls, name))).then(r => {
       if (r.error) { if (!quiet) alert(REV_ERR[r.error] || 'Помилка сервера.'); return false; }
       renderReview(r, name); return true;
     }).catch(() => { if (!quiet) alert('Немає зв\'язку із сервером.'); return false; });
@@ -977,7 +979,7 @@
         const parts = status.split('|');
         myRound = parseInt(parts[1], 10) || 1; myStop = parseInt(parts[2], 10) || 0;
         vColor = (parts[3] != null && parts[3] !== '' && !isNaN(parseInt(parts[3], 10))) ? parseInt(parts[3], 10) : null;
-        try { localStorage.setItem(LS_KEY, String(myRound)); } catch (e) {}
+        try { localStorage.setItem(LS_KEY, String(myRound)); if (parts[4]) localStorage.setItem(revStore(className, studentName), parts[4]); } catch (e) {}
         takeBody().then(b => b || getJson('body=' + encodeURIComponent(TEST_ID))).then(b => {
           if (b.test) begin(b.test); else { alert('Не вдалося завантажити питання (' + (b.error || '?') + '). Зверніться до вчителя.'); resetStartBtn(); }
         }).catch(() => { alert('Помилка з\'єднання під час завантаження питань. Спробуйте ще раз або оновіть сторінку — роботу можна буде продовжити.'); resetStartBtn(); });
