@@ -170,7 +170,7 @@
   $('copylink').onclick = () => { $('mylink').select(); try { navigator.clipboard.writeText($('mylink').value); } catch (e) { document.execCommand('copy'); } $('copylink').textContent = 'Скопійовано ✓'; };
 
   /* ---- налаштування (start.html#settings) ---- */
-  function showSettings() { $('main').classList.add('hidden'); $('settings').classList.remove('hidden'); try { $('spin').value = sessionStorage.getItem('pin') || ''; } catch (e) {} }
+  function showSettings() { $('main').classList.add('hidden'); $('settings').classList.remove('hidden'); try { const v = sessionStorage.getItem('pin') || ''; $('spin').value = v.startsWith('dev_') ? '' : v; } catch (e) {} }
   if (location.hash === '#settings') showSettings();
   const sUrl = () => normUrl(ls.g('script_api') || window.SCRIPT_URL || '');
   const sErr = e => e.message === 'unknown_action' || /INVALID_ACTION|незрозуміло/.test(e.message) ? 'У вашому Code.gs пін і групи змінюються прямо в коді (TEACHER_PIN, KNOWN_GROUPS), а не тут. Оновіть Code.gs до шаблонної версії, щоб налаштування працювали.' : e.message;

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Extra: вивантажити всі оцінки в Google-таблицю
 // @namespace    https://extra.boiko.com.ua/
-// @version      2.0
+// @version      2.1
 // @description  Перебирає класи × дати (категорію НЕ перемикає), читає виставлені оцінки та їх справжню категорію і записує в Google-таблицю
 // @match        https://extra.boiko.com.ua/marks/enter-group*
 // @grant        GM_xmlhttpRequest
@@ -145,6 +145,8 @@
     refreshBtn().click();
     await settle(s0);
     await sleep(150);
+    // чи сайт справді відповів на цю дату: лише тоді старі записи в таблиці можна замінювати
+    const complete = pending === 0 && captured.some(c => /students-of-unit/.test(c.url) && Array.isArray(c.json));
     let rows = readRows();
     if (!tableCount()) { await sleep(1000); rows = readRows(); }   // таблиця ще порожня — один повтор
     // точні дані сайту: /api/marks/students-of-unit.json → учні → marks[] з mark_type.title
@@ -161,7 +163,7 @@
       rows.filter(r => r.mark !== "H" && r.mark !== "Н").forEach(r => out.push(Object.assign({}, r, { cat: "? немає даних API", by: "" })));
     // відсутності («Н») беремо з таблиці
     rows.filter(r => r.mark === "H" || r.mark === "Н").forEach(r => out.push({ student: r.student, mark: "Н", cat: "Н", style: r.style, by: "" }));
-    return out;
+    return { rows: out, complete };
   }
 
   function post(payload) {
@@ -239,6 +241,7 @@
     // запам'ятаємо, що було вибрано, щоб повернути потім
     const keep = { cls: norm(classSel().selectedOptions[0].textContent), date: dateEl().value };
     let step = 0, sent = 0;
+    const partial = [];
     try {
       outer:
       for (const cls of classes) {
@@ -248,17 +251,21 @@
         if (stopFlag) break outer;
         pick(classSel(), cls); await sleep(500);
         const batch = [];
+        let complete = true;
         for (let i = 0; i < days.length; i++) {
           if (stopFlag) break outer;
           status.textContent = "[" + step + "/" + total + "] " + cls + "\nдата " + days[i] + " (" + (i + 1) + "/" + days.length + ")\nзнайдено оцінок: " + (sent + batch.length);
-          const rows = await loadFor(cls, days[i]);
-          rows.forEach(r => { if (WANT.has(catKey(r.cat)) || /^\?|^Н$/.test(r.cat)) batch.push([days[i], cls, r.cat, r.student, r.mark, r.style]); });
+          const res = await loadFor(cls, days[i]);
+          if (!res.complete) complete = false;
+          res.rows.forEach(r => { if (WANT.has(catKey(r.cat)) || /^\?|^Н$/.test(r.cat)) batch.push([days[i], cls, r.cat, r.student, r.mark, r.style]); });
         }
-        if (batch.length) { await post({ rows: batch }); sent += batch.length; }
+        // якщо хоч один день не завантажився — лише дописуємо, нічого не стираючи
+        if (batch.length || complete) { await post(complete ? { rows: batch, replace: { cls, from, to } } : { rows: batch }); sent += batch.length; }
+        if (!complete) partial.push(cls);
         done[id] = 1;
         localStorage.setItem(runKey, JSON.stringify(done));
       }
-      status.textContent = stopFlag ? "Зупинено. Записано оцінок: " + sent + ". Можна продовжити пізніше." : "Готово ✅ Записано оцінок: " + sent + ".";
+      status.textContent = stopFlag ? "Зупинено. Записано оцінок: " + sent + ". Можна продовжити пізніше." : "Готово ✅ Записано оцінок: " + sent + "." + (partial.length ? "\nНе всі дні завантажились (" + partial.join(", ") + "): старі записи не замінено, запустіть ще раз." : "");
       if (!stopFlag) localStorage.removeItem(runKey);
     } catch (e) {
       status.textContent = "Помилка: " + e.message + "\nПрогрес збережено — запустіть ще раз і оберіть «продовжити».";

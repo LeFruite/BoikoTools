@@ -54,8 +54,8 @@
     <div class="row"><button class="btn" id="copy">Скопіювати код скрипта</button><a class="btn ghost" href="apps-script/Code.gs" target="_blank" rel="noopener">Відкрити як текст</a><span id="copymsg" class="muted"></span></div>
   </div></details>
 
-  <details class="step" id="s2"><summary><span class="num">2</span> Свій пін-код</summary><div class="body">
-    <p>Нагорі вставленого коду знайдіть блок «ВАШІ НАЛАШТУВАННЯ» й замініть <code>1234</code> у рядку <code>var TEACHER_PIN = "1234";</code> на свій пін. Це пароль до кабінету вчителя, розсадки й журналу. Збережіть код (значок дискети або <b>Ctrl+S</b>).</p>
+  <details class="step" id="s2"><summary><span class="num">2</span> Зберегти код</summary><div class="body">
+    <p>Нічого в коді змінювати не потрібно: пін і групи ви задасте на сторінці <a href="start.html">підключення</a> після публікації. Збережіть код (значок дискети або <b>Ctrl+S</b>).</p>
   </div></details>
 
   <details class="step" id="s3"><summary><span class="num">3</span> Дозволи</summary><div class="body">
@@ -130,7 +130,7 @@
       let j; try { j = await r.json(); } catch (e) { throw new Error('Адреса відповіла не так, як очікується. Схоже, доступ не «Anyone (Усі)», або після вставки коду не зроблено нове розгортання.'); }
       if (j.error !== 'pin' && !j.ok) throw new Error('Скрипт відповів, але це не наш код. Перевірте, що вставлено повний Code.gs і створено нову версію.');
       try { localStorage.setItem('script_api', p.id); } catch (e) {}
-      mark(5); msg.innerHTML = '<span class="ok">✓ Підключено.</span> Тепер перейдіть до кроку 6.'; $('s6').open = true;
+      mark(5); msg.innerHTML = '<span class="ok">✓ Підключено.</span> <a href="start.html">Задайте пін і групи</a>, потім крок 6.'; $('s6').open = true;
     } catch (e) { msg.innerHTML = '<span class="bad">' + e.message + '</span>'; }
     $('check').disabled = false;
   };

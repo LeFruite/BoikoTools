@@ -138,21 +138,26 @@ function doPost(e) {
 
   try {
     var p = e.parameter;
+    var action = p.action;
+    if (action !== "start" && action !== "submit") return ContentService.createTextOutput("INVALID_ACTION");
     var sheetName = (p.sheetName || "Без назви").toString().substring(0, 100);
     var testId = (p.testId || "").trim(), test = null;
     if (testId) {   // тест нової системи: аркуш і керування — за ID тесту
       test = loadTest_(testId);
       if (!test) return ContentService.createTextOutput("NO_TEST");
       sheetName = test.sheetName;
+    } else if (!WORKS.hasOwnProperty(sheetName)) {   // без ID — лише відомі старі роботи, а не будь-який аркуш
+      return ContentService.createTextOutput("NO_TEST");
     }
     var sheet = getSheet_(sheetName);
-    var className = (p.className || "").trim();
-    var studentName = (p.studentName || "").trim();
-    var action = p.action;
+    var className = (p.className || "").trim().substring(0, 20);
+    var studentName = (p.studentName || "").trim().substring(0, 100);
+    if (!studentName || /^[=+\-@]/.test(studentName) || /^[=+\-@]/.test(className)) return ContentService.createTextOutput("NOT_ASSIGNED");
     var now = new Date().toLocaleString('uk-UA');
 
     var ctrl = getCtrl_(testId);
     var round = (action === "submit" && parseInt(p.round, 10)) ? parseInt(p.round, 10) : ctrl.round;
+    round = Math.max(1, Math.min(ctrl.round, round));
 
     var data = sheet.getDataRange().getValues();
     var headers0 = data[0].slice();
@@ -168,34 +173,41 @@ function doPost(e) {
       }
     }
 
+    // нову роботу можна створити лише учню зі списку призначеної групи
+    if (test && rowIndex === -1) {
+      if ((test.groups || []).indexOf(className) < 0 || (rosterMap_()[className] || []).indexOf(studentName) < 0) return ContentService.createTextOutput("NOT_ASSIGNED");
+    }
+
     if (action === "start") {
       if (ctrl.state !== "open") return ContentService.createTextOutput("NOT_OPEN");
       if (ctrl.left !== null && ctrl.left <= 0) return ContentService.createTextOutput("TIME_UP");
       if (test && (test.groups || []).indexOf(className) < 0) return ContentService.createTextOutput("NOT_ASSIGNED");
       if (rowIndex !== -1) return ContentService.createTextOutput("ALREADY_STARTED");
-      addRow_(sheet, [now, className, studentName, "", "В процесі складання...", 0]);
-      sheet.getRange(sheet.getLastRow(), col_(sheet, headers0, "Раунд")).setValue(round);
-      return ContentService.createTextOutput("OK_STARTED|" + round + "|" + ctrl.stopSeq);
+      var newRow = addRow_(sheet, [now, className, studentName, "", "В процесі складання...", 0]);
+      sheet.getRange(newRow, col_(sheet, headers0, "Раунд")).setValue(round);
+      var rk = Utilities.getUuid().replace(/-/g, "");   // ключ розбору: знає лише пристрій учня
+      sheet.getRange(newRow, col_(sheet, headers0, KEY_COL)).setValue(sha_(rk));
+      return ContentService.createTextOutput("OK_STARTED|" + round + "|" + ctrl.stopSeq + "|" + seatColor_(className, studentName) + "|" + rk);
     }
 
     if (action === "submit") {
-      var answers = {};
-      try { answers = JSON.parse(p.answers || "{}"); } catch (err) {}
+      var raw = {}, answers = {};
+      try { raw = JSON.parse(p.answers || "{}") || {}; } catch (err) {}
+      Object.keys(raw).forEach(function (k) { if (/^q\d{1,3}$/.test(k)) answers[k] = String(raw[k]).substring(0, 5000); });   // інші колонки учень писати не може
+      var maxScore = test ? maxOf_(test) : WORKS[sheetName].max;
+      var score = Math.max(0, Math.min(maxScore, num_(p.testScore) || 0));
       var partial = p.partial === "true";
       var status = partial ? (p.back === "true" ? "В процесі складання..." : "Вийшов зі сторінки (не завершив)")
         : (p.byTeacher === "true" ? "Перервано вчителем" : (p.isInterrupted === "true" ? "Перервано!" : "Завершено"));
-      // запізніле часткове збереження не має перезаписувати вже завершену роботу
-      if (partial && rowIndex !== -1) {
-        var cur = String(data[rowIndex - 1][4]);
-        if (cur.indexOf("Завершено") === 0 || cur.indexOf("Перервано") === 0) return ContentService.createTextOutput("OK_IGNORED");
-      }
+      // завершену роботу не перезаписує ні запізніле часткове збереження, ні повторна здача
+      if (rowIndex !== -1 && isFinal_(data[rowIndex - 1][4])) return ContentService.createTextOutput(partial ? "OK_IGNORED" : "OK_SUBMITTED");
 
       if (rowIndex === -1) {
         rowIndex = addRow_(sheet, [now, className, studentName, "", "", 0]);
         sheet.getRange(rowIndex, col_(sheet, headers0, "Раунд")).setValue(round);
       }
       sheet.getRange(rowIndex, 1).setValue(now);
-      sheet.getRange(rowIndex, 4).setValue(parseFloat(p.testScore) || 0);
+      sheet.getRange(rowIndex, 4).setValue(score);
       sheet.getRange(rowIndex, 5).setValue(status);
       sheet.getRange(rowIndex, 6).setValue(parseInt(p.leaves || "0", 10) || 0);
 
@@ -205,11 +217,12 @@ function doPost(e) {
       sheet.getRange(rowIndex, col_(sheet, headers, "Спроб вставки")).setValue(parseInt(p.pastes || "0", 10) || 0);
       sheet.getRange(rowIndex, col_(sheet, headers, "Журнал виходів")).setValue(safe_(String(p.leaveLog || "").substring(0, 2000)));
       sheet.getRange(rowIndex, col_(sheet, headers, "Час на питання")).setValue(safe_(String(p.qTime || "").substring(0, 2000)));
+      if (p.sig) sheet.getRange(rowIndex, col_(sheet, headers, "Сигнали")).setValue(safe_(String(p.sig).substring(0, 2000)));
       Object.keys(answers).forEach(function (key) {
         sheet.getRange(rowIndex, col_(sheet, headers, key)).setValue(safe_(answers[key]));
       });
 
-      writeGrade_(sheet, rowIndex, headers, p.testScore, gradeOpenAll_(answers, rubricMap_(test)));
+      writeGrade_(sheet, rowIndex, headers, score, gradeOpenAll_(answers, rubricMap_(test)));
       // в журнал оцінки потрапляють лише коли ви самі їх заносите (кнопка в редакторі або пункт меню)
       return ContentService.createTextOutput("OK_SUBMITTED");
     }
@@ -296,7 +309,8 @@ function setCtrl_(kind, id, extra) {
 // Викликається зі сторінки вчителя
 function teacherAction(pin, kind) {
   if (!kind) return getCtrl_();   // лише показати поточний статус
-  if (String(pin) !== TEACHER_PIN) return { error: "Невірний пін" };
+  var a = secretCheck_(String(pin), TEACHER_PIN, "PINFAIL");
+  if (a !== "ok") return { error: a === "locked" ? LOCKED_MSG : "Невірний пін" };
   if (kind === "open" || kind === "pause" || kind === "close" || kind === "reset") setCtrl_(kind);
   return getCtrl_();
 }
@@ -304,7 +318,7 @@ function teacherAction(pin, kind) {
 // Статус для учнів (JSON) або сторінка вчителя (?panel=1)
 function doGet(e) {
   var q = (e && e.parameter) || {};
-  if (q.links) return jsonOut_(lnkPublic_());              // Links.gs: список для сторінки учнів (лише позначені «Видно учням»)
+  if (q.links) return jsonOut_(lnkPublic_());
   if (q.mat) return jsonOut_(matGet_(q.mat));              // власна HTML-сторінка (Матеріали)
   if (q.live_info) return jsonOut_(liveInfo_(q.live_info));      // живий урок: список класу
   if (q.live_vote) return jsonOut_(liveVoteStudent_(q));
@@ -427,7 +441,11 @@ function cleanupDuplicates() {
     "Перед цим автоматично створиться копія аркуша. Продовжити?", ui.ButtonSet.YES_NO);
   if (ans !== ui.Button.YES) return;
   sheet.copyTo(ss).setName((sheet.getName().substring(0, 70) + " (копія до очищення)").substring(0, 99));
-  for (var d = del.length - 1; d >= 0; d--) sheet.deleteRow(del[d]);
+  var lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    if (sheet.getLastRow() !== data.length) { ui.alert("Поки ви підтверджували, в аркуші з'явились нові рядки. Запустіть прибирання ще раз."); return; }
+    for (var d = del.length - 1; d >= 0; d--) sheet.deleteRow(del[d]);
+  } finally { lock.releaseLock(); }
   ss.toast("Видалено рядків: " + del.length, "Готово", 6);
 }
 
@@ -486,15 +504,16 @@ function lev_(a, b) {
     d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
   return d[m][n];
 }
-// 0 — однаково; більше — гірше; 99 — не підходить. Допускає дрібні розбіжності в написанні (Олена ~ Єлена, Олександр ~ Александр)
+// 0 — однаково; більше — гірше; 99 — не підходить. Допускає лише одну літеру різниці в прізвищі та імені
+// (Олена ~ Єлена, Даніїл ~ Данііл); короткі прізвища — тільки точний збіг, щоб оцінка не пішла іншому учню.
 function nameScore_(a, b) {
   if (!a.sur || !b.sur) return 99;
   var s = lev_(a.sur, b.sur);
-  if (s > 3) return 99;
+  if (s > (a.sur.length <= 4 || b.sur.length <= 4 ? 0 : 1)) return 99;
   var bothFull = a.full && b.full;
   var f = bothFull ? lev_(a.full, b.full) : 0;
-  if (a.ini !== b.ini && !(bothFull && f <= 2)) return 99;   // різні початкові літери — лише коли імена майже збігаються
-  if (f > 3 || s + f > 4) return 99;
+  if (f > 1) return 99;
+  if (a.ini !== b.ini && !bothFull) return 99;
   return s + f;
 }
 
@@ -658,7 +677,8 @@ function createJournals_() {
 
 function marksJson_(p) {
   function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-  if (!MARKS_KEY || String(p.key) !== MARKS_KEY) return out({ error: "Ключ не заданий або невірний" });
+  var a = MARKS_KEY ? secretCheck_(String(p.key || ""), MARKS_KEY, "KEYFAIL") : "no";
+  if (a !== "ok") return out({ error: a === "locked" ? LOCKED_MSG : "Ключ не заданий або невірний" });
   var ss = SpreadsheetApp.getActiveSpreadsheet(), works = [], absent = [];
   Object.keys(ROSTER).forEach(function (grade) {
     if (p.grade && String(p.grade) !== grade) return;
@@ -684,7 +704,8 @@ function marksJson_(p) {
         var n = num_(r[c]);
         if (String(r[c]).trim() !== "" && !isNaN(n)) rows.push([String(r[0]).trim(), n, String(r[1]).trim()]);
       });
-      works.push({ grade: grade, group: k[2] || "", title: k[0], date: iso, rows: rows });
+      var title = k[0].indexOf(GRD_TITLE) === 0 && k[1] ? k[0] + " (урок " + k[1] + ")" : k[0];
+      works.push({ grade: grade, group: k[2] || "", title: title, date: iso, rows: rows });
     }
   });
   return out({ works: works, absent: absent });
@@ -774,7 +795,7 @@ function saveTest_(id, t) {
       var used = {};
       var last = sh.getLastRow();
       if (last >= 2) sh.getRange(2, 1, last - 1, 5).getValues().forEach(function (r) { if (String(r[0]) !== String(id)) used[String(r[4])] = true; });
-      while (used[name] || (WORKS[name] && true)) name = base.substring(0, 85) + " " + (k++);
+      while (used[name] || WORKS[name] || SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name)) name = base.substring(0, 85) + " " + (k++);
       t.sheetName = name;
     }
     var json = JSON.stringify(t), parts = [];
@@ -900,7 +921,7 @@ function infoJson_(id) {
   var ros = rosterMap_(), groups = {};
   t.groups.forEach(function (g) { groups[g] = (ros[g] || []).slice(); });
   return { ok: true, id: id, title: t.title, subject: t.subject || "", topic: t.topic || "", groups: groups,
-           ctrl: getCtrl_(id), awayOne: +t.awayOne || 5, awayTotal: +t.awayTotal || 15, rules: rulesOf_(t) };
+           ctrl: getCtrl_(id), awayOne: +t.awayOne || 5, awayTotal: +t.awayTotal || 15, rules: rulesOf_(t), guided: t.guided === true };
 }
 function bodyJson_(id) {
   var t = loadTest_(id);
@@ -948,6 +969,7 @@ function aiPrompt_(spec, c) {
     "ПРАВИЛА:\n- Лише українською. Використовуй ТІЛЬКИ факти з матеріалу; нічого не вигадуй і не додавай із власних знань. Якщо в матеріалі чогось немає — не питай про це.\n" +
     "- Враховуй і текст, і таблиці та підписи на малюнках зі слайдів. Не став питань про зовнішній вигляд картинок.\n" +
     "- Питання мають бути різні, без повторів, чіткі, з однозначною відповіддю. Не використовуй «усе вищезазначене» і «жодне з наведених».\n" +
+    "- Формулюй питання так, щоб відповідь не можна було просто знайти пошуком в інтернеті: перевіряй розуміння (причина й наслідок, порівняння, застосування правила до нового прикладу), спирайся на конкретні терміни, приклади, дані й схеми САМЕ з наданого матеріалу, а не на загальновідомі формулювання з підручників.\n" +
     "- ЗАБОРОНЕНО питати про структуру викладу: в якому порядку подавався матеріал, що було раніше чи пізніше в презентації/тексті, яке слово, приклад чи ім'я було названо або згадано в матеріалі, що «сказано/показано на слайді». Не пиши «згідно з текстом/слайдом/матеріалом/презентацією». Питання перевіряють розуміння ЗМІСТУ — факти, причини, властивості, поняття, закономірності — і мають бути зрозумілими самі по собі, без матеріалу перед очима.\n" +
     "- Тип order — лише для природних послідовностей у самому предметі (етапи процесу, ряд за величиною, хронологія подій), а не для порядку подання матеріалу. Тип find — для пошуку термінів певної категорії (наприклад, усіх назв планет), а не слів, які «були названі».\n" +
     (spec.hasImages ? "- Малюнки: якщо питання потребує малюнка, схеми чи графіка зі слайда (без нього відповісти неможливо), вкажи \"page\" — номер цього слайда/сторінки. Типи pmcq, label, tap — ЗАВЖДИ з \"page\" (слайд, де є змістовний малюнок чи схема; декоративні картинки ігноруй). Координати точок \"pt\" — [y, x] у діапазоні 0–1000 відносно ВСІЄЇ сторінки (0,0 — лівий верхній кут), точка має стояти на самому об'єкті.\n" : "- Малюнків немає: типи pmcq, label, tap не створюй.\n") +
@@ -1218,15 +1240,66 @@ function jviewGet_(p) {
   return { ok: true, group: g, cols: cols.map(function (x) { return { t: x.t, d: x.d, att: x.att }; }), rows: rows };
 }
 
+/* ----- вхід: пін (з обмеженням спроб) або ключ запам'ятаного пристрою ----- */
+var KEY_COL = "Ключ розбору";
+var PIN_TRIES = 10, PIN_LOCK_SEC = 600, DEV_MAX = 12;
+var LOCKED_MSG = "Забагато невдалих спроб. Зачекайте 10 хвилин.";
+function sha_(s) { return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(s), Utilities.Charset.UTF_8)); }
+function devices_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty("DEVICES") || "{}"); } catch (e) { return {}; } }
+function devicesSave_(d) { PropertiesService.getScriptProperties().setProperty("DEVICES", JSON.stringify(d)); }
+// перевірка секрету з лічильником невдалих спроб: "ok" | "no" | "locked"
+function secretCheck_(given, real, counter) {
+  if (!given) return "no";
+  var c = CacheService.getScriptCache(), fails = +(c.get(counter) || 0);
+  if (fails >= PIN_TRIES) return "locked";
+  if (given === real) return "ok";
+  c.put(counter, String(fails + 1), PIN_LOCK_SEC);
+  return "no";
+}
+function auth_(pin) {
+  pin = String(pin == null ? "" : pin);
+  if (pin.indexOf("dev_") === 0) {   // запам'ятаний пристрій; після зміни піна всі ключі перестають діяти
+    var d = devices_()[sha_(pin)];
+    return d && d.exp > Date.now() && d.ph === sha_(TEACHER_PIN) ? "ok" : "no";
+  }
+  return secretCheck_(pin, TEACHER_PIN, "PINFAIL");
+}
+function devAdd_(p) {
+  if (String(p.pin) !== TEACHER_PIN) return { error: "Щоб запам'ятати пристрій, введіть пін" };
+  var days = Math.max(1, Math.min(365, parseInt(p.days, 10) || 1));
+  var token = "dev_" + (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, "");
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var all = devices_(), now = Date.now();
+    var keys = Object.keys(all).filter(function (k) { return all[k].exp > now; }).sort(function (a, b) { return all[b].at - all[a].at; }).slice(0, DEV_MAX - 1);
+    var keep = {}; keys.forEach(function (k) { keep[k] = all[k]; });
+    keep[sha_(token)] = { at: now, exp: now + days * 86400000, ph: sha_(TEACHER_PIN) };
+    devicesSave_(keep);
+  } finally { lock.releaseLock(); }
+  return { ok: true, token: token, exp: Date.now() + days * 86400000 };
+}
+function devDel_(p) {
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    if (p.all === "1") devicesSave_({});
+    else { var d = devices_(); delete d[sha_(String(p.token || p.pin))]; devicesSave_(d); }
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+
 /* ----- запити редактора ----- */
 function teacherApi_(p) {
-  if (String(p.pin) !== TEACHER_PIN) return jsonOut_({ error: "pin" });
+  var a = auth_(p.pin);
+  if (a === "locked") return jsonOut_({ error: LOCKED_MSG });
+  if (a !== "ok") return jsonOut_({ error: "pin" });
   try {
     switch (p.action) {
       case "t_auth": return jsonOut_({ ok: true });
-      case "t_grade_set": return jsonOut_(gradeSet_(p));
+      case "t_dev_add": return jsonOut_(devAdd_(p));
+      case "t_dev_del": return jsonOut_(devDel_(p));
       case "t_settings_get": return jsonOut_(settingsGet_());
       case "t_settings_set": return jsonOut_(settingsSet_(p));
+      case "t_grade_set": return jsonOut_(gradeSet_(p));
       case "t_list": return jsonOut_({ tests: listTests_() });
       case "t_boot": return jsonOut_({ tests: listTests_(), mk: mkList_() });
       case "t_folder": return jsonOut_(setTestFolder_(p));
@@ -1277,6 +1350,8 @@ function teacherApi_(p) {
       case "t_mk_list": return jsonOut_(mkList_());
       case "t_mk_info": return jsonOut_(mkInfo_(p));
       case "t_mk_create": return jsonOut_(mkCreate_(p));
+      case "t_mk_quick": return jsonOut_(mkQuick_(p));
+      case "t_mk_debts": return jsonOut_(mkDebts_());
       case "t_mk_done": return jsonOut_(mkDone_(p));
       case "t_mk_update": return jsonOut_(mkUpdate_(p));
       case "t_mk_cancel": return jsonOut_(mkCancel_(p));
@@ -1449,6 +1524,7 @@ function resultsJson_(id) {
         pastes: ix("Спроб вставки") >= 0 ? data[r][ix("Спроб вставки")] : "",
         leaveLog: ix("Журнал виходів") >= 0 ? String(data[r][ix("Журнал виходів")]) : "",
         qTime: ix("Час на питання") >= 0 ? String(data[r][ix("Час на питання")]) : "",
+        sig: ix("Сигнали") >= 0 ? String(data[r][ix("Сигнали")]) : "",
         notes: ix("Перевірка відкритих") >= 0 ? String(data[r][ix("Перевірка відкритих")]) : "",
         comments: ix(COMMENT_COL) >= 0 ? commentsOf_(data[r][ix(COMMENT_COL)]) : {},
         answers: ans
@@ -1572,6 +1648,8 @@ function reviewJson_(q) {
   var row = findRow_(data, 0, q.cls || "", q.name || "", true);
   if (row < 0) return { error: "no_row" };
   var d = data[row - 1], ix = function (n) { return h.indexOf(n); };
+  var kh = ix(KEY_COL) >= 0 ? String(d[ix(KEY_COL)]) : "";
+  if (kh && kh !== sha_(String(q.k || ""))) return { error: "forbidden" };
   if (!isFinal_(d[4])) return { error: "not_finished" };
   var byId = {};
   (t.sections || []).forEach(function (s) { (s.questions || []).forEach(function (qq) { if (qq.id) byId[qq.id] = { s: s, q: qq }; }); });
@@ -1605,7 +1683,15 @@ function reviewJson_(q) {
         else if (ss.type === "label") it.good = "Правильно: " + qq.marks.map(function (m, i) { return (i + 1) + ") " + m.a; }).join("; ");
         else if (ss.type === "order") it.good = "Правильний порядок: " + (qq.items || []).join(" → ");
         else if (ss.type === "cloze") it.good = "Правильно: " + (String(qq.text).match(/\[\[[^\]]+\]\]/g) || []).map(function (g, i) { return (i + 1) + ") " + g.slice(2, -2); }).join("; ");
-        else if (ss.type === "num") it.good = "Правильно: " + qq.ans + (+qq.tol ? " ± " + qq.tol : "") + (qq.unit ? " " + qq.unit : "");
+        else if (ss.type === "num") {
+          var pp = String(a.shown).split(" ‖ ");
+          if (pp.length > 1) {   // параметризоване питання: показуємо числа саме цього учня
+            it.shown = pp[0];
+            var vals = {}; pp[1].split(" → ")[0].split(", ").forEach(function (kv) { var e = kv.split("="); if (e.length === 2) vals[e[0]] = e[1]; });
+            it.title = String(qq.text || "").replace(/\{([a-zA-Z_]\w*)\}/g, function (m, n) { return vals.hasOwnProperty(n) ? vals[n] : m; });
+            it.good = "Правильна відповідь для ваших чисел: " + (pp[1].split(" → ")[1] || "") + (qq.unit ? " " + qq.unit : "");
+          } else it.good = "Правильно: " + qq.ans + (+qq.tol ? " ± " + qq.tol : "") + (qq.unit ? " " + qq.unit : "");
+        }
         else if (ss.type === "group") it.good = "Правильно: " + (qq.items || []).map(function (x) { return x.t + " → " + (qq.cats || [])[x.c]; }).join("; ");
         else if (ss.type === "find") it.good = "Треба було виділити: " + (String(qq.passage).match(/\S*\*\S*/g) || []).map(function (x) { return x.replace(/\*/g, ""); }).join("; ");
       }
@@ -1670,6 +1756,48 @@ function seatGet_(p) {
   if (r < 0) return { layout: null };
   try { return { layout: JSON.parse(String(sh.getRange(r, 2).getValue())) }; } catch (e) { return { layout: null }; }
 }
+/* «Колір» учня за розсадкою: сусіди (той самий стіл і всі суміжні столи, також по діагоналі) мають різні кольори.
+   За кольором сторінка учня обирає різний набір питань із пулу, тож сусіди не списують «по порядку». Немає розсадки — порожній рядок (випадковий варіант). */
+function seatColor_(cls, name) {
+  try {
+    cls = canonClass_(cls); name = String(name || "").trim().toLowerCase();
+    if (!cls || !name) return "";
+    var cache = CacheService.getScriptCache(), ck = "SEATCOL|" + cls, map = null, hit = cache.get(ck);
+    if (hit) { try { map = JSON.parse(hit); } catch (e) { map = null; } }
+    if (!map) {
+      map = {};
+      var sh = seatSheet_(), last = sh.getLastRow(), best = null;
+      if (last >= 2) {
+        var v = sh.getRange(2, 1, last - 1, 2).getValues();
+        for (var i = 0; i < v.length; i++) {
+          var raw = v[i][0], key = String(raw), isRoom = key.indexOf(SEAT_SEP) >= 0;
+          if (!clsMatch_(isRoom ? key.split(SEAT_SEP)[0] : raw, cls)) continue;
+          var L = null; try { L = JSON.parse(String(v[i][1])); } catch (e) { L = null; }
+          if (!L || !L.grid) continue;
+          if (!best || !isRoom) best = L;   // основний кабінет має перевагу
+        }
+        if (best) map = colorSeats_(best);
+      }
+      try { cache.put(ck, JSON.stringify(map), 600); } catch (e) {}
+    }
+    return map[name] == null ? "" : String(map[name]);
+  } catch (e) { return ""; }
+}
+function colorSeats_(L) {
+  var pts = [];
+  (L.grid || []).forEach(function (row, r) { (row || []).forEach(function (desk, c) { (desk || []).forEach(function (n) { n = String(n || "").trim().toLowerCase(); if (n) pts.push({ n: n, r: r, c: c, adj: [] }); }); }); });
+  for (var i = 0; i < pts.length; i++) for (var j = i + 1; j < pts.length; j++) {
+    if (Math.abs(pts[i].r - pts[j].r) <= 1 && Math.abs(pts[i].c - pts[j].c) <= 1) { pts[i].adj.push(j); pts[j].adj.push(i); }
+  }
+  var order = pts.map(function (_, i) { return i; }).sort(function (a, b) { return pts[b].adj.length - pts[a].adj.length || (pts[a].n < pts[b].n ? -1 : 1); });
+  var col = {}, out = {};
+  order.forEach(function (i) {
+    var used = {}; pts[i].adj.forEach(function (j) { if (col[j] != null) used[col[j]] = true; });
+    var k = 0; while (used[k]) k++;
+    col[i] = k; out[pts[i].n] = k;
+  });
+  return out;
+}
 function seatSave_(p) {
   var cls = seatKey_(p); if (!cls) return { error: "cls" };
   var obj; try { obj = JSON.parse(p.json); } catch (e) { return { error: "json" }; }
@@ -1679,6 +1807,7 @@ function seatSave_(p) {
     var sh = seatSheet_(), r = seatRow_(sh, cls);
     if (r < 0) { r = sh.getLastRow() + 1; sh.getRange(r, 1).setNumberFormat("@").setValue(cls); }
     sh.getRange(r, 2).setValue(s); sh.getRange(r, 3).setValue(new Date());
+    try { CacheService.getScriptCache().remove("SEATCOL|" + canonClass_(p.cls)); } catch (e) {}
     return { ok: true };
   } finally { lock.releaseLock(); }
 }
@@ -1708,11 +1837,19 @@ function attGet_(p) {
     var v = sh.getRange(2, 1, sh.getLastRow() - 1, col).getValues();
     v.forEach(function (r) { var m = String(r[col - 1]).trim(); if (m === "Н" || m === "З") marks[String(r[0]).trim()] = m; });
   }
-  var grades = {}, gc = attCol_(sh, cls, iso, String(p.lesson || ""), false, GRD_TITLE);
-  if (gc > 0 && sh.getLastRow() >= 2) {
-    sh.getRange(2, 1, sh.getLastRow() - 1, gc).getValues().forEach(function (r) { var m = String(r[gc - 1]).trim(); if (m !== "") grades[String(r[0]).trim()] = m; });
+  var grades = {}, last = sh.getLastRow();
+  if (last >= 2) {
+    var names = sh.getRange(2, 1, last - 1, 1).getValues();
+    for (var n = 1; n <= GRD_MAX_PER_DAY; n++) {
+      var gc = attCol_(sh, cls, iso, String(p.lesson || ""), false, grdTitle_(n));
+      if (gc < 0) continue;
+      sh.getRange(2, gc, last - 1, 1).getValues().forEach(function (r, i) {
+        var m = String(r[0]).trim(), nm = String(names[i][0]).trim();
+        if (m !== "") (grades[nm] = grades[nm] || []).push(m);
+      });
+    }
   }
-  return { ok: true, date: iso, marks: marks, grades: grades };
+  return { ok: true, date: iso, marks: marks, grades: grades, multi: true };
 }
 function attSet_(p) {
   var cls = canonClass_(p.cls), grade = gradeOf_(cls), mark = String(p.mark || "");
@@ -1731,21 +1868,32 @@ function attSet_(p) {
     return { ok: true };
   } finally { lock.releaseLock(); }
 }
-// оцінка за урок (1–12) з розсадки: окрема колонка «Оцінка за урок» на дату; порожня — прибрати
+// оцінки за урок (1–12) з розсадки: кілька на день, кожна в окремій колонці («Оцінка за урок», «Оцінка за урок 2», …).
+// n — номер оцінки учня за цю дату (1, 2, …); порожня grade — прибрати її (наступні зсуваються вліво).
+var GRD_MAX_PER_DAY = 5;
+function grdTitle_(n) { return n > 1 ? GRD_TITLE + " " + n : GRD_TITLE; }
 function gradeSet_(p) {
-  var cls = canonClass_(p.cls), grade = gradeOf_(cls), g = String(p.grade == null ? "" : p.grade).trim();
+  var cls = canonClass_(p.cls), grade = gradeOf_(cls), g = String(p.grade == null ? "" : p.grade).trim(), n = parseInt(p.n || 1, 10);
   if (!grade || !ROSTER[grade]) return { error: "cls" };
   if (g !== "" && !(/^\d{1,2}$/.test(g) && +g >= 1 && +g <= GRADE_MAX)) return { error: "grade" };
+  if (!(n >= 1 && n <= GRD_MAX_PER_DAY)) return { error: "grade_number" };
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    var sh = journalSheet_(grade), iso = attIso_(p.date), lesson = String(p.lesson || "");
-    var col = attCol_(sh, cls, iso, lesson, g !== "", GRD_TITLE);
-    if (col < 0) return { ok: true };
+    var sh = journalSheet_(grade), iso = attIso_(p.date), lesson = String(p.lesson || ""), cols = [];
+    for (var i = 1; i <= GRD_MAX_PER_DAY; i++) cols.push(attCol_(sh, cls, iso, lesson, false, grdTitle_(i)));
+    if (g === "" && cols.every(function (c) { return c < 0; })) return { ok: true };
     var row = journalRow_(sh, String(p.name || ""), cls, g === "");
     if (row === -3) return { ok: true };
     if (row < 0) return { error: "ambiguous" };
-    var cell = sh.getRange(row, col);
-    if (g === "") cell.clearContent(); else cell.setValue(+g).setHorizontalAlignment("center");
+    var list = [];
+    cols.forEach(function (c) { if (c < 0) return; var v = String(sh.getRange(row, c).getValue()).trim(); if (v !== "") list.push(v); });
+    if (g === "") list.splice(n - 1, 1); else list[Math.min(n - 1, list.length)] = g;
+    for (var k = 0; k < GRD_MAX_PER_DAY; k++) {
+      var col = cols[k];
+      if (col < 0) { if (k >= list.length) continue; col = attCol_(sh, cls, iso, lesson, true, grdTitle_(k + 1)); }
+      var cell = sh.getRange(row, col);
+      if (k >= list.length) cell.clearContent(); else cell.setValue(+list[k]).setHorizontalAlignment("center");
+    }
     return { ok: true };
   } finally { lock.releaseLock(); }
 }
@@ -2142,41 +2290,63 @@ function mkIso_(v) {
   if (v instanceof Date) return Utilities.formatDate(v, Session.getScriptTimeZone(), "yyyy-MM-dd");
   var m = String(v).match(/\d{4}-\d{2}-\d{2}/); return m ? m[0] : "";
 }
+// Google Таблиці могли перетворити «6-3» на дату 3 червня, а одну дату «2026-10-30» — на дату: повертаємо початковий вигляд
+function mkGroup_(v) { return v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), "M-d") : String(v); }
+function mkAbs_(v) { return v instanceof Date ? [mkIso_(v)] : String(v).split(",").map(function (x) { return mkIso_(x); }).filter(Boolean); }
 function mkAll_() {
   var sh = mkSheet_(), last = sh.getLastRow(), out = [];
   if (last < 2) return out;
   sh.getRange(2, 1, last - 1, 11).getValues().forEach(function (r, i) {
     if (!r[0]) return;
-    out.push({ row: i + 2, id: String(r[0]), group: String(r[1]), name: String(r[2]), abs: String(r[3]).split(",").filter(Boolean), due: mkIso_(r[4]),
-               topic: String(r[5]), created: String(r[6]), status: String(r[7]), grade: String(r[8]) === "" ? "" : num_(r[8]), done: mkIso_(r[9]), notice: String(r[10]) === "1" });
+    out.push({ row: i + 2, id: String(r[0]), group: mkGroup_(r[1]), name: String(r[2]), abs: mkAbs_(r[3]), due: mkIso_(r[4]),
+               topic: String(r[5]), created: r[6] instanceof Date ? Utilities.formatDate(r[6], Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm") : String(r[6]), status: String(r[7]), grade: String(r[8]) === "" ? "" : num_(r[8]), done: mkIso_(r[9]), notice: String(r[10]) === "1" });
   });
   return out;
 }
-// записує (або, якщо grade === "", стирає) оцінку за відпрацювання в журналі на вказану дату. Колонка — окрема на кожну дату й групу.
-function mkJournalPut_(group, name, iso, grade) {
+// записує (або, якщо grade === "", стирає) оцінку за відпрацювання в журналі на вказану дату.
+// Колонка — на кожну дату й групу; якщо учень уже має оцінку за відпрацювання цього дня, друга лягає в наступну колонку («|2», «|3»).
+// Стирання: clearVal — яке значення прибрати (шукається в усіх колонках цієї дати).
+function mkJournalPut_(group, name, iso, grade, clearVal) {
   var g = canonClass_(group), gr = gradeOf_(g);
   if (!g || !gr || !ROSTER[gr] || !iso) return -2;
-  var sh = journalSheet_(gr), key = "Відпрацювання|" + iso + "|" + g, lastCol = sh.getLastColumn();
-  var notes = sh.getRange(1, 1, 1, lastCol).getNotes()[0], col = -1;
-  for (var c = 2; c < notes.length; c++) if (String(notes[c]).split("\n")[0] === key) { col = c + 1; break; }
-  if (col < 0 && grade === "") return 0;
-  var row = journalRow_(sh, name, g); if (row < 0) return -1;
-  if (col < 0) {
-    col = lastCol + 1;
-    sh.getRange(1, col).setValue(iso.slice(8, 10) + "." + iso.slice(5, 7) + " Відпрацювання · " + g).setNote(key + "\n" + iso).setFontWeight("bold").setWrap(true);
-    sh.setColumnWidth(col, 120);
+  var sh = journalSheet_(gr), base = "Відпрацювання|" + iso + "|" + g, lastCol = sh.getLastColumn();
+  var notes = sh.getRange(1, 1, 1, lastCol).getNotes()[0], cols = [];
+  for (var c = 2; c < notes.length; c++) {
+    var key = String(notes[c]).split("\n")[0];
+    if (key === base) cols[1] = c + 1; else if (key.indexOf(base + "|") === 0) cols[parseInt(key.slice(base.length + 1), 10) || 0] = c + 1;
   }
-  var cell = sh.getRange(row, col);
-  if (grade === "") cell.clearContent(); else cell.setValue(grade).setHorizontalAlignment("center");
-  return 1;
+  var row = journalRow_(sh, name, g);
+  if (grade === "") {
+    if (row < 0) return row;
+    for (var n = 1; n < cols.length; n++) {
+      if (!cols[n]) continue;
+      var cell0 = sh.getRange(row, cols[n]);
+      if (clearVal == null || num_(cell0.getValue()) === num_(clearVal)) { cell0.clearContent(); return 1; }
+    }
+    return 0;
+  }
+  if (row < 0) return -1;
+  for (var k = 1; k < 20; k++) {
+    var col = cols[k];
+    if (!col) {
+      col = sh.getLastColumn() + 1;
+      sh.getRange(1, col).setValue(iso.slice(8, 10) + "." + iso.slice(5, 7) + " Відпрацювання · " + g).setNote(base + (k > 1 ? "|" + k : "") + "\n" + iso).setFontWeight("bold").setWrap(true);
+      sh.setColumnWidth(col, 120);
+    }
+    var cell = sh.getRange(row, col);
+    if (String(cell.getValue()).trim() === "") { cell.setValue(grade).setHorizontalAlignment("center"); return 1; }
+  }
+  return -2;
 }
 // не здав до терміну (термін — включно) → 2 на дату терміну + сповіщення
 function mkSweep_() {
   var today = mkToday_(), sh = mkSheet_(), changed = [];
   mkAll_().forEach(function (m) {
     if (m.status !== "pending" || !m.due || m.due >= today) return;
-    mkJournalPut_(m.group, m.name, m.due, 2);
-    sh.getRange(m.row, 8, 1, 4).setValues([["failed", "2", m.due, "1"]]);
+    var cnt = Math.max(1, (m.abs || []).length), twos = [];   // по одній двійці за кожен пропуск (тему)
+    for (var i = 0; i < cnt; i++) { if (mkJournalPut_(m.group, m.name, m.due, 2) === 1) twos.push("2"); }
+    if (!twos.length) return;   // у журнал не записалось (напр., двоє однакових учнів) — лишаємо в очікуванні
+    sh.getRange(m.row, 8, 1, 4).setValues([["failed", twos.join(","), m.due, "1"]]);
     changed.push(m.id);
   });
   return changed;
@@ -2203,7 +2373,7 @@ function mkInfo_(p) {
       var k = key.split("|"); if (k[2] !== g) continue;
       var iso = parts[1] || "";
       if (key.indexOf(ATT_TITLE + "|") === 0) { if (ri >= 0 && String(vals[ri][c]).trim() === "Н") abs.push({ d: iso, l: k[1] || "" }); }
-      else if (k[0] !== "Відпрацювання" && k[0] !== GRD_TITLE) works.push({ d: iso, t: k[0] });
+      else if (k[0] !== "Відпрацювання" && k[0].indexOf(GRD_TITLE) !== 0) works.push({ d: iso, t: k[0] });
     }
   }
   abs.sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; });
@@ -2219,24 +2389,81 @@ function mkCreate_(p) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var sh = mkSheet_(), now = new Date(), id = "mk" + now.getTime().toString(36) + Math.floor(Math.random() * 1296).toString(36);
-    sh.appendRow([id, g, name, abs.join(","), due, String(p.topic || "").substring(0, 400), Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm"), "pending", "", "", ""]);
+    var nr = Math.max(sh.getLastRow() + 1, 2);
+    sh.getRange(nr, 1, 1, 11).setNumberFormat("@").setValues([[id, g, name, abs.join(","), due, String(p.topic || "").substring(0, 400), Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm"), "pending", "", "", ""]]);
     return { ok: true, id: id };
   } finally { lock.releaseLock(); }
 }
+// Борги: учні з «Н», на які ще не призначено відпрацювання (для швидкого вибору на сторінці «Відпрацювання»)
+function mkDebts_() {
+  var cov = {};
+  mkAll_().forEach(function (m) {
+    if (m.status !== "pending" && m.status !== "done") return;
+    var k = canonClass_(m.group) + "|" + normName_(m.name);
+    (cov[k] = cov[k] || {}); (m.abs || []).forEach(function (d) { cov[k][d] = 1; });
+  });
+  var items = [];
+  Object.keys(ROSTER).forEach(function (grade) {
+    var sh = journalSheet_(grade), lastCol = sh.getLastColumn(), lastRow = sh.getLastRow();
+    if (lastRow < 2 || lastCol < 3) return;
+    var notes = sh.getRange(1, 1, 1, lastCol).getNotes()[0], vals = sh.getRange(2, 1, lastRow - 1, lastCol).getValues(), cols = [];
+    for (var c = 2; c < lastCol; c++) {
+      var parts = String(notes[c]).split("\n"), key = parts[0] || "";
+      if (key.indexOf(ATT_TITLE + "|") !== 0) continue;
+      var k = key.split("|"); if (parts[1]) cols.push({ c: c, g: k[2], d: parts[1] });
+    }
+    vals.forEach(function (r) {
+      var name = String(r[0]).trim(), g = canonClass_(r[1]); if (!name || !g) return;
+      var mine = cov[g + "|" + normName_(name)] || {}, ds = [];
+      cols.forEach(function (x) { if (x.g === g && String(r[x.c]).trim() === "Н" && !mine[x.d]) ds.push(x.d); });
+      if (ds.length) { ds.sort(); items.push({ name: name, group: g, dates: ds }); }
+    });
+  });
+  return { ok: true, items: items };
+}
+// «Н» на розсадці → одним дотиком відпрацювання: тема з журналу за цю дату, термін +14 днів; повторно не створює
+function mkQuick_(p) {
+  var iso = String(p.date || ""); if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return { error: "Некоректна дата" };
+  var info = mkInfo_({ group: p.group, name: p.name });
+  if (info.error) return info;
+  var dup = info.existing.some(function (m) { return m.status !== "cancelled" && (m.abs || []).indexOf(iso) >= 0; });
+  if (dup) return { ok: true, dup: true };
+  // тема заняття — з плану занять (група має пріоритет над класом); якщо плану немає — назви робіт за цю дату
+  var g = canonClass_(p.group), gr = String(gradeOf_(g) || ""), topics = [], pr = planRows_(), pt = "";
+  pr.forEach(function (r) { if (r.d === iso && r.k === g) pt = r.t; });
+  if (!pt) pr.forEach(function (r) { if (r.d === iso && r.k === gr) pt = r.t; });
+  if (pt) topics.push(pt);
+  else info.works.forEach(function (w) { if (w.d === iso && topics.indexOf(w.t) < 0) topics.push(w.t); });
+  var d = new Date(); d.setDate(d.getDate() + 14);
+  var due = Utilities.formatDate(d, Session.getScriptTimeZone(), "yyyy-MM-dd");
+  var r = mkCreate_({ group: p.group, name: p.name, due: due, abs: JSON.stringify([iso]), topic: topics.join(", ") });
+  if (r.error) return r;
+  return { ok: true, due: due, topic: topics.join(", ") };
+}
 function mkFind_(id) { var a = mkAll_(); for (var i = 0; i < a.length; i++) if (a[i].id === String(id)) return a[i]; return null; }
 // учень здав: оцінка йде в журнал на дату здачі (за замовчуванням — сьогодні)
+// стирає всі оцінки відпрацювання запису (m.grade — «9,10»); для автоматичних двійок після «failed»
+function mkClearGrades_(m) {
+  String(m.grade || "").split(",").forEach(function (x) { if (String(x).trim() !== "") mkJournalPut_(m.group, m.name, m.done, "", String(x).trim()); });
+}
+// p.grade — одна оцінка або список через кому: оцінок має бути стільки, скільки пропусків (тем) у відпрацюванні
 function mkDone_(p) {
-  var g = Math.round(num_(p.grade)); if (!(g >= 1 && g <= 12)) return { error: "Оцінка має бути від 1 до 12" };
+  var gs = String(p.grade == null ? "" : p.grade).split(/[,;\s]+/).filter(Boolean).map(function (x) { return Math.round(num_(x)); });
+  if (!gs.length || gs.some(function (g) { return !(g >= 1 && g <= 12); })) return { error: "Оцінка має бути від 1 до 12" };
   var date = /^\d{4}-\d{2}-\d{2}$/.test(String(p.date || "")) ? String(p.date) : mkToday_();
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var m = mkFind_(p.id); if (!m) return { error: "Не знайдено" };
     if (m.status !== "pending" && m.status !== "failed") return { error: "Це відпрацювання вже закрите" };
-    if (m.status === "failed" && m.done && m.done !== date) mkJournalPut_(m.group, m.name, m.done, "");   // прибираємо автоматичну двійку
-    var r = mkJournalPut_(m.group, m.name, date, g);
-    if (r < 0) return { error: r === -1 ? "У журналі кілька учнів із такою назвою" : "Не вдалося записати в журнал" };
-    mkSheet_().getRange(m.row, 8, 1, 4).setValues([["done", String(g), date, ""]]);
-    return { ok: true, grade: g, date: date };
+    var need = Math.max(1, (m.abs || []).length);
+    if (gs.length !== need) return { error: "Потрібно оцінок: " + need + " (за кількістю пропусків), введено: " + gs.length };
+    if (m.status === "failed" && m.done) mkClearGrades_(m);   // прибираємо автоматичні двійки
+    for (var i = 0; i < gs.length; i++) {
+      var r = mkJournalPut_(m.group, m.name, date, gs[i]);
+      if (r < 0) return { error: r === -1 ? "У журналі кілька учнів із такою назвою" : "Не вдалося записати в журнал" };
+    }
+    mkSheet_().getRange(m.row, 8, 1, 4).setValues([["done", gs.join(","), date, ""]]);
+    return { ok: true, grade: gs.join(", "), date: date };
   } finally { lock.releaseLock(); }
 }
 function mkUpdate_(p) {
@@ -2253,7 +2480,7 @@ function mkCancel_(p) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var m = mkFind_(p.id); if (!m) return { error: "Не знайдено" };
-    if (m.status === "failed" && m.done) mkJournalPut_(m.group, m.name, m.done, "");
+    if (m.status === "failed" && m.done) mkClearGrades_(m);
     mkSheet_().getRange(m.row, 8, 1, 4).setValues([["cancelled", "", "", ""]]);
     return { ok: true };
   } finally { lock.releaseLock(); }
@@ -2301,7 +2528,7 @@ function planGet_() {
 // p.key — «6» або «6-1»; p.rows — JSON [{d,t}]; p.mode — «merge» (замінити лише дати з файлу) або «replace» (замінити весь план)
 function planSet_(p) {
   var key = String(p.key || "").trim();
-  if (!/^\d{1,2}(-\d{1,2})?$/.test(key)) return { error: "Оберіть клас або групу" };
+  if (!/^\d{1,2}(-\S+)?$/.test(key)) return { error: "Оберіть клас або групу" };
   var rows; try { rows = JSON.parse(p.rows || "[]"); } catch (e) { return { error: "json" }; }
   var fresh = [], dates = {}, now = mkToday_();
   rows.forEach(function (x) {
@@ -2317,6 +2544,7 @@ function planSet_(p) {
       keep.push([r.k, r.d, r.t, r.a]);
     });
     var all = keep.concat(fresh), last = sh.getLastRow();
+    if (all.length + 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), all.length + 1 - sh.getMaxRows());
     if (last > 1) sh.getRange(2, 1, last - 1, 4).clearContent();
     sh.getRange(2, 1, all.length, 4).setNumberFormat("@").setValues(all);
     return { ok: true, saved: fresh.length };
@@ -2368,6 +2596,7 @@ function setupApi_(p) {
 }
 // Зміна груп і піна пізніше (потрібен чинний пін)
 function settingsSet_(p) {
+  if (String(p.pin) !== TEACHER_PIN) return { error: "Щоб змінити пін чи групи, введіть пін (запам'ятаного пристрою недостатньо)" };
   var pr = PropertiesService.getScriptProperties(), lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     if (p.groups != null) {
@@ -2395,4 +2624,91 @@ function menuSetup_() {
     '<p><a target="_blank" href="' + link + '" style="display:inline-block;background:#1f7a5a;color:#fff;padding:10px 16px;border-radius:10px;text-decoration:none;font-weight:700">Відкрити сторінку підключення</a></p>' +
     '<p style="color:#667">Там ви оберете пін, вкажете групи — і кабінет відкриється.</p></div>';
   SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(h).setWidth(520).setHeight(420), "Встановлення «Самостійних»");
+}
+
+
+/* ============================================================
+   ПОСИЛАННЯ ДЛЯ УЧНІВ (Матеріали)
+   Окремий файл проєкту Apps Script: додайте його поруч із Code.gs (Файли → «+» → Скрипт → назва Links).
+   Використовує аркуш «_Матеріали» й додає до нього колонки:
+   G — Видно учням (1/0), H — Посилання (порожньо для HTML-сторінок), I — Урок / тема, J — Дата уроку.
+   У Code.gs мають бути 3 рядки case "t_lnk_…" у teacherApi_ і рядок if (q.links) у doGet (вони вже додані в Code.template.gs).
+   ============================================================ */
+
+function lnkSheet_() {
+  var sh = matSheet_();
+  if (String(sh.getRange(1, 7).getValue()) !== "Видно учням") {
+    sh.getRange(1, 7, 1, 4).setValues([["Видно учням", "Посилання", "Урок / тема", "Дата уроку"]]).setFontWeight("bold");
+  }
+  return sh;
+}
+function lnkClean_(s, n) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim().substring(0, n); }
+function lnkDate_(s) { s = String(s || "").trim(); return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : ""; }
+function lnkUrl_(s) {
+  s = String(s || "").trim();
+  if (!/^https?:\/\//i.test(s)) return "";
+  return s.length > 1500 ? "" : s;
+}
+function lnkType_(url) {
+  var h = ""; try { h = String(url).replace(/^https?:\/\//i, "").split(/[\/?#]/)[0].toLowerCase(); } catch (e) {}
+  if (!url) return "page";
+  if (/(^|\.)(canva\.com|canva\.link)$/.test(h)) return "canva";
+  if (/(^|\.)(youtube\.com|youtu\.be|vimeo\.com)$/.test(h)) return "video";
+  if (/(^|\.)(google\.com|docs\.google\.com|drive\.google\.com|forms\.gle)$/.test(h)) return "google";
+  return "link";
+}
+function lnkRead_(r) {
+  var url = String(r[7] || "");
+  return {
+    id: String(r[0]), title: String(r[1]), folder: String(r[2]), updated: String(r[4]), size: +r[5] || 0,
+    visible: String(r[6]) === "1", url: url, type: lnkType_(url), lesson: String(r[8] || ""), date: String(r[9] || "")
+  };
+}
+
+// Для вчителя: усі матеріали (HTML-сторінки та посилання)
+function lnkList_() {
+  var sh = lnkSheet_(), last = sh.getLastRow(), out = [];
+  if (last >= 2) sh.getRange(2, 1, last - 1, 10).getValues().forEach(function (r) { if (r[0]) out.push(lnkRead_(r)); });
+  return { ok: true, items: out };
+}
+
+// Публічно для учнів: лише те, що вчитель позначив «Видно учням». Файл HTML-сторінки не віддається, лише назва й id.
+function lnkPublic_() {
+  var items = lnkList_().items.filter(function (i) { return i.visible; }).map(function (i) {
+    return { id: i.id, title: i.title, folder: i.folder, type: i.type, url: i.type === "page" ? "" : i.url, lesson: i.lesson, date: i.date, updated: i.updated };
+  });
+  return { ok: true, items: items };
+}
+
+function lnkLinkSave_(p) {
+  var url = lnkUrl_(p.url); if (!url) return { error: "Вставте повне посилання, що починається з https://" };
+  var title = lnkClean_(p.title, 120) || "Без назви";
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = lnkSheet_(), id = Utilities.getUuid().replace(/-/g, "").substring(0, 8), row = Math.max(2, sh.getLastRow() + 1);
+    sh.getRange(row, 1, 1, 10).setNumberFormat("@").setValues([[
+      id, title, lnkClean_(p.folder, 40), "", new Date().toISOString(), 0,
+      String(p.visible) === "0" ? "0" : "1", url, lnkClean_(p.lesson, 120), lnkDate_(p.date)
+    ]]);
+    return { ok: true, id: id };
+  } finally { lock.releaseLock(); }
+}
+
+// Змінити назву, клас, урок, дату, посилання або видимість. Передавайте лише те, що змінюється.
+function lnkUpdate_(p) {
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var sh = lnkSheet_(), row = matRow_(sh, p.id); if (row < 0) return { error: "Матеріал не знайдено" };
+    sh.getRange(row, 1, 1, 10).setNumberFormat("@");
+    if (p.title !== undefined) { var t = lnkClean_(p.title, 120); if (t) sh.getRange(row, 2).setValue(t); }
+    if (p.folder !== undefined) sh.getRange(row, 3).setValue(lnkClean_(p.folder, 40));
+    if (p.visible !== undefined) sh.getRange(row, 7).setValue(String(p.visible) === "1" ? "1" : "0");
+    if (p.url !== undefined && String(sh.getRange(row, 8).getValue())) {
+      var u = lnkUrl_(p.url); if (!u) return { error: "Вставте повне посилання, що починається з https://" };
+      sh.getRange(row, 8).setValue(u);
+    }
+    if (p.lesson !== undefined) sh.getRange(row, 9).setValue(lnkClean_(p.lesson, 120));
+    if (p.date !== undefined) sh.getRange(row, 10).setValue(lnkDate_(p.date));
+    return { ok: true };
+  } finally { lock.releaseLock(); }
 }

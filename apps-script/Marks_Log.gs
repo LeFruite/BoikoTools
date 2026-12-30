@@ -52,6 +52,9 @@ function doPost(e) {
       return out_({ ok: true, reset: true });
     }
     const rows = (d.rows || []).map(r => r.map(String));
+    // повне вивантаження класу за період: старі записи цього класу й періоду замінюються,
+    // тож виправлені та видалені в Extra оцінки не лишаються, а дві однакові («9, 9») не зливаються
+    if (d.replace) return out_(replace_(sh, d.replace, rows));
     if (!rows.length) return out_({ ok: true, added: 0 });
     // без дублікатів при повторному запуску
     const last = sh.getLastRow();
@@ -65,6 +68,19 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function replace_(sh, scope, rows) {
+  const cls = String(scope.cls || ''), from = String(scope.from || ''), to = String(scope.to || '');
+  if (!cls || !/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return { error: 'bad scope' };
+  const last = sh.getLastRow(), n = HEAD.length;
+  const old = last > 1 ? sh.getRange(2, 1, last - 1, n).getValues().map(r => r.map(String)) : [];
+  const keep = old.filter(r => { const d = r[0].slice(0, 10); return r[1] !== cls || d < from || d > to; });
+  const all = keep.concat(rows);
+  if (all.length + 1 > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), all.length + 1 - sh.getMaxRows());
+  if (all.length) sh.getRange(2, 1, all.length, n).setNumberFormat('@').setValues(all);
+  if (old.length > all.length) sh.getRange(2 + all.length, 1, old.length - all.length, n).clearContent();
+  return { ok: true, added: rows.length, removed: old.length - keep.length };
 }
 
 function sheet_() {
