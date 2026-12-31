@@ -27,11 +27,21 @@
       if (j.error === 'pin') { if (cur && cur.token === pin) set(localStorage, KEY, null); return; }
       if (action !== 't_auth' || !j.ok || pin.indexOf('dev_') === 0 || !days()) return;
       return post(url, { action: 't_dev_add', pin: pin, days: days() }).then(function (d) {
-        if (d.token) set(localStorage, KEY, JSON.stringify({ token: d.token, exp: d.exp, url: String(url) }));
-      });
+        if (!d.token) return note('Пристрій не запам\'ятано: ' + (d.error || 'сервер не видав ключ'), true);
+        set(localStorage, KEY, JSON.stringify({ token: d.token, exp: d.exp, url: String(url) }));
+        if ((load() || {}).token !== d.token) return note('Пристрій не запам\'ятано: браузер не дозволяє зберігати дані (приватний режим?)', true);
+        note('Пристрій запам\'ятано до ' + new Date(d.exp).toLocaleDateString('uk-UA'));
+      }, function () { note('Пристрій не запам\'ятано: немає відповіді сервера', true); });
     }).catch(function () {});
     return p;
   };
+
+  // коротке повідомлення внизу екрана: чи вдалося запам'ятати пристрій
+  function note(text, bad) {
+    var d = document.createElement('div'); d.setAttribute('role', 'status'); d.textContent = text;
+    d.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;z-index:99999;padding:12px 16px;border-radius:10px;text-align:center;color:#fff;font:16px sans-serif;background:' + (bad ? '#b3261e' : '#1b6e3c');
+    document.body.appendChild(d); setTimeout(function () { d.remove(); }, bad ? 9000 : 3000);
+  }
 
   window.forgetDevice = function (all) {
     var cur = load(), pin = get(sessionStorage, 'pin') || (cur && cur.token);
