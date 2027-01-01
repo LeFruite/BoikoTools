@@ -18,24 +18,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="ui.css">
 <style>
-  :root { --bg:#edf1f1; --card:#fff; --ink:#12202a; --muted:#5b6a74; --line:#d2dadd; --accent:#1b4fd8; --accent-dark:#153cab; --accent-soft:#e6edfc; --primary:#1b4fd8; --bad:#b42318; --bad-soft:#fdeceb; --amber:#b87503; --amber-soft:#fff4d6; --blue:#1b4fd8; --mark:#f2a900; --ok:#15803d; --ok-soft:#e1f3e8; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.45 Onest,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; }
-  .hidden { display:none !important; }
   .wrap { max-width:1100px; margin:0 auto; padding:16px; }
-  .panel { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
-  .btn { border:1.5px solid var(--accent); background:var(--accent); color:#fff; border-radius:10px; padding:9px 16px; font:inherit; font-weight:700; cursor:pointer; text-decoration:none; display:inline-block; }
-  .btn:hover { background:var(--accent-dark); }
-  .btn.ghost { background:#fff; color:var(--ink); border-color:var(--line); } .btn.ghost:hover { border-color:var(--accent); }
-  .btn.on { background:var(--accent-soft); color:var(--accent-dark); border-color:var(--accent); }
-  .btn[disabled] { opacity:.45; cursor:default; }
-  input, select { font:inherit; padding:8px 10px; border:1.5px solid var(--line); border-radius:8px; background:#fff; color:var(--ink); max-width:100%; }
-  label.f { display:block; font-size:13px; font-weight:700; color:var(--muted); margin-bottom:3px; }
   .ctl { display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin-bottom:14px; }
-  .muted { color:var(--muted); } .err { color:var(--bad); font-weight:600; }
   h1 { margin:0 0 10px; font-size:24px; }
-  #toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:var(--ink); color:#fff; padding:10px 18px; border-radius:10px; z-index:20; max-width:90vw; }
-  #toast.bad { background:var(--bad); }
 
   .stu { display:grid; grid-template-columns:32px 1fr 110px 44px; gap:8px; align-items:center; padding:6px 0; border-bottom:1px solid var(--line); }
   .stu:last-child { border-bottom:0; }

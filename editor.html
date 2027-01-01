@@ -23,10 +23,10 @@
     --bg: #edf1f1; --surface: #fff; --ink: #12202a; --muted: #5b6a74; --line: #d2dadd; --line-soft: #e5eaec;
     --primary: #1b4fd8; --primary-dark: #153cab; --primary-soft: #e6edfc;
     --mark: #f2a900; --ok: #15803d; --ok-soft: #e1f3e8; --warn: #b42318; --warn-soft: #fdeceb; --amber-soft: #fff4d6;
-    --r: 10px;
+    --r: 14px;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 Onest, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 Onest, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
   button, input, select, textarea { font: inherit; color: inherit; }
   .hidden { display: none !important; }
   .muted { color: var(--muted); }
@@ -62,7 +62,7 @@
   .chip-b.on { background:var(--accent-soft, #e3f2ec); border-color:var(--accent); color:var(--accent-dark); }
   h3.fh { margin:14px 0 6px; font-size:15px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
   /* кнопки */
-  .btn { border: 0; border-radius: 8px; padding: 9px 14px; font-weight: 600; cursor: pointer; background: var(--primary); color: #fff; line-height: 1.2; }
+  .btn { border: 0; border-radius: 10px; padding: 10px 16px; min-height: 42px; font-weight: 650; transition: background-color .15s ease, border-color .15s ease; cursor: pointer; background: var(--primary); color: #fff; line-height: 1.2; }
   .btn:hover:not(:disabled) { background: var(--primary-dark); }
   .btn:disabled { opacity: .45; cursor: not-allowed; }
   .btn.ghost { background: transparent; color: var(--primary); border: 1.5px solid var(--line); }
@@ -72,7 +72,7 @@
   .btn.danger { background: var(--warn); }
   .btn.ok { background: var(--ok); }
   .btn.warn { background: #c26a00; }
-  .btn.sm { padding: 5px 9px; font-size: 13px; }
+  .btn.sm { padding: 6px 11px; min-height: 36px; font-size: 13px; }
   .icon { background: none; border: 1px solid var(--line); border-radius: 6px; width: 30px; height: 30px; cursor: pointer; color: var(--muted); font-size: 14px; line-height: 1; }
   .icon:hover { background: var(--primary-soft); color: var(--primary); border-color: var(--primary); }
   .icon.x:hover { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
